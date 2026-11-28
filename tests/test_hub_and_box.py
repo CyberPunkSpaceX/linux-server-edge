@@ -126,3 +126,25 @@ def test_salt_state_renders():
     assert data["/home/lse/.ssh/authorized_keys"]["file.managed"][0]["contents"].startswith('from="10.250.0.1",')
     assert "lse-net-apply" in data and "lse-user" in data
     assert yaml.safe_load(jinja2.Template(text).render(pillar={})) is None
+
+
+def test_salt_desktop_state_renders():
+    import jinja2
+    import yaml
+    from lse.web import desktop
+    text = (ROOT / "salt" / "states" / "lse" / "init.sls").read_text()
+    s = dict(_servers()[0], desktop=1, desktop_password="Pw-abc_123")
+    pil = netcfg.pillar(s, "wg.example.com:51820", "ssh-ed25519 AAAAkey lse-portal")
+    pil.update(desktop.pillar(s))
+    assert "lse_desktop" not in pil["lse"]  # never lands in /etc/lse/net.json
+    data = yaml.safe_load(jinja2.Template(text).render(pillar=pil))
+    user = {k: v for d in data["lse-desktop-user"]["user.present"] for k, v in d.items()}
+    assert user["password"] == "Pw-abc_123" and user["hash_password"] is True
+    port = {k: v for d in data["lse-xrdp-port"]["file.replace"] for k, v in d.items()}
+    assert port["repl"] == f"port=tcp://{s['tunnel_ip']}:3389"
+    assert "lse-firefox" in data and "lse-xrdp-off" not in data
+    off = dict(s, desktop=0)
+    pil = netcfg.pillar(off, "wg.example.com:51820", "ssh-ed25519 AAAAkey lse-portal")
+    pil.update(desktop.pillar(off))
+    data = yaml.safe_load(jinja2.Template(text).render(pillar=pil))
+    assert "lse-xrdp-off" in data and "lse-desktop-user" not in data

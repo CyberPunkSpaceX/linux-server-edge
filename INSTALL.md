@@ -12,6 +12,15 @@ cat /proc/sys/net/ipv4/ip_forward                 # must print 1 (Docker normall
 sudo mkdir -p /mnt/gluster/backups/linux-server-edge
 ```
 
+If the node runs UFW (SWARM-01 does), open the host-network ports. Docker's published ports skip UFW,
+but LSE runs on the host network, so without these NPM gets a 504 and boxes can't reach WireGuard:
+
+```
+sudo ufw allow from 10.40.45.201 to any port 8089 proto tcp comment 'LSE portal via NPM'
+sudo ufw allow from 10.40.45.202 to any port 8089 proto tcp comment 'LSE portal via NPM'
+sudo ufw allow 51821/udp comment 'LSE WireGuard hub'
+```
+
 ## 2. FortiGate: let boxes reach the hub
 
 1. Sign in to the FortiGate (https://10.40.45.1:444).
@@ -83,4 +92,9 @@ tar into the `lse_hub` volume, start the stack. Without the hub key every box ha
 - Docker sets the FORWARD policy to drop; the hub adds `DOCKER-USER` accept rules for `wg0`
   and does the real filtering in its own nftables table `inet lse_hub`.
 - Salt ports 4505/4506 are dropped from anywhere except `wg0` and loopback.
+- Remote desktop: turn it on from the server page. Salt installs XFCE, xrdp and Firefox (from
+  packages.mozilla.org, not the snap), about 1 GB, so the first time takes 5 to 15 minutes. xrdp listens
+  on the box's tunnel address only. If the box's firewall is in allow-list mode, add the Ubuntu mirrors and
+  `packages.mozilla.org` (tcp 80,443) first, or the install can't download anything.
+  The `guacd` service in the stack must be running; the portal says so if it isn't.
 - On a box: `sudo lse-agent status`, `sudo lse-net show`, `sudo lse-agent uninstall`.

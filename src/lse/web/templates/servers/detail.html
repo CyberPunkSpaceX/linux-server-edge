@@ -4,6 +4,7 @@
 <p><a href="{{ url_for('servers.list_page') }}">&larr; Servers</a></p>
 <h1>{{ s.name }}
   {% if can_edit and s.status == 'enrolled' %}<a class="btn small" href="{{ url_for('console_page', sid=s.id) }}">Console</a>{% endif %}
+  {% if can_edit and s.status == 'enrolled' and s.desktop %}<a class="btn small" href="{{ url_for('desktop_page', sid=s.id) }}">Desktop</a>{% endif %}
   {% if can_admin and s.status == 'enrolled' %}<a class="btn small secondary" href="{{ url_for('sessions_page', sid=s.id) }}">Session log</a>{% endif %}
   {% if s.status == 'pending' %}<span class="badge">waiting for install</span>
   {% elif online %}<span class="badge on">online</span>{% else %}<span class="badge off">offline</span>{% endif %}</h1>
@@ -82,6 +83,24 @@
   <p class="hint">After a change the box checks it can still reach the hub. If not, it rolls back by itself within a minute, so a typo can't strand it.</p>{% endif %}
   </fieldset>
 </form>
+
+{% if can_edit %}
+<form class="panel" method="post" action="{{ url_for('desktop_toggle', sid=s.id) }}"
+  {% if s.desktop %}onsubmit="return confirm('Turn the desktop off on {{ s.name }}? Anyone using it is kicked off.')"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Remote desktop {% if s.desktop %}<span class="badge on">on</span>{% else %}<span class="badge">off</span>{% endif %}</h2>
+  <p class="muted">A small XFCE desktop with Firefox on the box, opened in your browser through the portal
+    (RDP over the tunnel, no extra login). Handy when you need a web browser <i>on the remote LAN</i>, like a
+    Starlink dish page. It adds about 1 GB of packages; turning it off stops xrdp but leaves them installed.</p>
+  {% if s.desktop %}
+  <input type="hidden" name="enabled" value="0">
+  <button class="small danger">Turn the desktop off</button>
+  {% else %}
+  <input type="hidden" name="enabled" value="1">
+  <button class="small secondary">Turn the desktop on</button>
+  {% endif %}
+</form>
+{% endif %}
 
 {% if can_admin %}
 <form class="panel" method="post" action="{{ url_for('servers.delete', sid=s.id) }}" onsubmit="return confirm('Remove {{ s.name }}? Its tunnel and Salt key stop working at once.')">

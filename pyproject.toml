@@ -23,7 +23,7 @@ lse-backup = "lse.backup:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-lse = ["web/templates/*.html", "web/templates/*/*.html", "web/static/*.png", "agent/*.sh"]
+lse = ["web/templates/*.html", "web/templates/*/*.html", "web/static/*.png", "web/static/*.js", "agent/*.sh"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

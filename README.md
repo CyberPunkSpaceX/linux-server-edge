@@ -20,6 +20,9 @@ or switch dies, the little Ubuntu box there is still on the line.
 - **Console in the browser.** SSH to the box, or a USB serial console (any `/dev/ttyUSB*`, `/dev/ttyACM*` or
   `/dev/serial/by-id/*`, baud picked per session), over the tunnel. Every session is logged: who, when,
   from where, and the output, on the server's Session log page (client Admins and Super Admins).
+- **Desktop in the browser (optional, per server).** XFCE + Firefox on the box over RDP, drawn in the
+  browser through the portal (guacd on the hub, no second login, password never leaves the portal).
+  For when you need a GUI web browser on the remote LAN, like a Starlink dish page.
 - **Can't strand a box.** After every change the box checks it can still reach the hub; if not, it rolls itself back.
 - **Same sign-in as Switch Config Builder:** users, Super Admin / Admin / Configurator / Read-only, clients and the
   "Which client?" picker, TOTP 2FA, API tokens, lockout.
@@ -32,6 +35,7 @@ or switch dies, the little Ubuntu box there is still on the line.
 | `portal` | unprivileged, host network, port 8089 | web UI, enrollment, writes the desired state |
 | `hub` | host network + NET_ADMIN | `wg0`, peers, routes, nftables, NAT |
 | `salt` | host network | Salt master; accepts only the keys the portal lists; pushes changes |
+| `guacd` | host network, 127.0.0.1:4822 only | Apache Guacamole's RDP engine for in-browser desktops |
 | `backup` | root, bind mount | nightly DB + hub key to `/mnt/gluster/backups/linux-server-edge` |
 
 The portal never touches the network; it writes `state.json`, pillar files and the minion list to the

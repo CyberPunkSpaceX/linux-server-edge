@@ -146,7 +146,7 @@ def publish(conn: sqlite3.Connection | None = None) -> dict:
     """Write the desired state for the hub and the Salt master. Safe to call any time."""
     conn = conn or auth.db()
     rows = [dict(r) for r in conn.execute("SELECT * FROM servers ORDER BY id")]
-    from . import console
+    from . import console, desktop
     portal_key = console.portal_public_key()
     state = netcfg.hub_state(rows, listen_port(), admin_nets())
     folder = auth.data_dir()
@@ -161,6 +161,7 @@ def publish(conn: sqlite3.Connection | None = None) -> dict:
                 continue
             mid = minion_id(s["id"])
             data = netcfg.pillar(s, endpoint(), portal_key)
+            data.update(desktop.pillar(s))
             _write(pillar_dir / f"{mid}.sls", json.dumps(data, indent=1, sort_keys=True))
             top["base"][mid] = [mid]
             minions[mid] = {"pub": s["salt_pubkey"], "hash": netcfg.config_hash(data)}

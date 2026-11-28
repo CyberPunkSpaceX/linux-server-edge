@@ -1,0 +1,91 @@
+{% extends "auth/base.html" %}
+{% block title %}Desktop · {{ s.name }} · Linux Server Edge{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('servers.detail', sid=s.id) }}">&larr; {{ s.name }}</a> · <a href="{{ url_for('console_page', sid=s.id) }}">Console</a>{% if can_audit %} · <a href="{{ url_for('sessions_page', sid=s.id) }}">Session log</a>{% endif %}</p>
+<h1>Desktop: {{ s.name }} <span id="state" class="badge">connecting</span></h1>
+<div class="panel inline-bar">
+  <button type="button" class="secondary small" onclick="ctrlAltDel()">Ctrl-Alt-Del</button>
+  <button type="button" class="secondary small" onclick="fullscreen()">Full screen</button>
+  <button type="button" class="secondary small" onclick="reconnect()">Reconnect</button>
+  <button type="button" class="danger small" onclick="client.disconnect()">Disconnect</button>
+  <details class="clip">
+    <summary>Clipboard</summary>
+    <textarea id="clip" rows="3" placeholder="Text here is sent to the box's clipboard. Copying on the box shows up here."></textarea>
+    <button type="button" class="small" onclick="sendClip()">Send to the box</button>
+  </details>
+</div>
+<p id="msg" class="flash info" hidden></p>
+<p class="hint">Click the screen to type into it. Sessions are logged (who and when). If the desktop is new,
+  Salt may still be installing it: give it 5 to 15 minutes, then Reconnect.</p>
+<div id="screen" tabindex="0"></div>
+<script src="{{ url_for('static', filename='guacamole-common-1.5.0.min.js') }}"></script>
+<script>
+const screenBox = document.getElementById('screen');
+const stateBadge = document.getElementById('state');
+const msg = document.getElementById('msg');
+const STATES = ['idle', 'connecting', 'waiting', 'connected', 'disconnecting', 'disconnected'];
+let client, keyboard;
+
+function say(text) { msg.textContent = text; msg.hidden = !text; }
+
+function connect() {
+  say('');
+  const tunnel = new Guacamole.WebSocketTunnel('{{ url_for("desktop_tunnel", sid=s.id) }}');
+  client = new Guacamole.Client(tunnel);
+  screenBox.replaceChildren(client.getDisplay().getElement());
+  client.onstatechange = st => {
+    stateBadge.textContent = STATES[st] || st;
+    stateBadge.className = 'badge' + (st === 3 ? ' on' : st === 5 ? ' off' : '');
+  };
+  client.onerror = status => say(status.message || 'The desktop connection failed.');
+  client.onclipboard = (stream, mimetype) => {
+    if (!/^text\//.test(mimetype)) return;
+    const reader = new Guacamole.StringReader(stream);
+    let text = '';
+    reader.ontext = t => { text += t; };
+    reader.onend = () => { document.getElementById('clip').value = text; };
+  };
+  const mouse = new Guacamole.Mouse(client.getDisplay().getElement());
+  mouse.onEach(['mousedown', 'mouseup', 'mousemove'], e => client.sendMouseState(e.state, true));
+  if (!keyboard) {
+    keyboard = new Guacamole.Keyboard(screenBox);
+    keyboard.onkeydown = k => { client.sendKeyEvent(1, k); };
+    keyboard.onkeyup = k => { client.sendKeyEvent(0, k); };
+  }
+  const q = new URLSearchParams({
+    width: Math.max(640, Math.round(screenBox.clientWidth)),
+    height: Math.max(480, Math.round(screenBox.clientHeight)),
+    dpi: Math.round(96 * (window.devicePixelRatio || 1)) > 192 ? 192 : Math.round(96 * (window.devicePixelRatio || 1)),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
+  client.connect(q.toString());
+  screenBox.focus();
+}
+
+function reconnect() { if (client) client.disconnect(); connect(); }
+function ctrlAltDel() { for (const k of [0xFFE3, 0xFFE9, 0xFFFF]) client.sendKeyEvent(1, k); for (const k of [0xFFFF, 0xFFE9, 0xFFE3]) client.sendKeyEvent(0, k); }
+function sendClip() {
+  const writer = new Guacamole.StringWriter(client.createClipboardStream('text/plain'));
+  writer.sendText(document.getElementById('clip').value);
+  writer.sendEnd();
+}
+function fullscreen() { (screenBox.requestFullscreen || screenBox.webkitRequestFullscreen).call(screenBox); }
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => client && client.sendSize(screenBox.clientWidth, screenBox.clientHeight), 300);
+});
+screenBox.addEventListener('click', () => screenBox.focus());
+window.addEventListener('pagehide', () => client && client.disconnect());
+connect();
+</script>
+<style>
+#screen { height: 72vh; background: #111; border-radius: 8px; overflow: hidden; outline: none; cursor: default; }
+#screen:focus { box-shadow: 0 0 0 2px var(--accent); }
+#screen:fullscreen { height: 100vh; border-radius: 0; }
+.inline-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.clip { flex: 1 1 260px; }
+.clip textarea { width: 100%; margin: 6px 0; }
+</style>
+{% endblock %}
