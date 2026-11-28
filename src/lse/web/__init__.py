@@ -20,7 +20,7 @@ from flask import Flask, redirect, render_template, url_for
 from werkzeug.exceptions import HTTPException
 
 from .. import __version__
-from . import agent, auth, clients, servers
+from . import agent, auth, clients, console, servers
 
 
 def create_app() -> Flask:
@@ -30,6 +30,7 @@ def create_app() -> Flask:
     clients.init_app(app)
     servers.init_app(app)
     agent.init_app(app)
+    console.init_app(app)
     with app.app_context():
         # Rewrite the desired state on start, so the hub and Salt catch up after an upgrade.
         servers.publish(auth.db())

@@ -37,7 +37,7 @@ apt-get update -qq
 apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade >/dev/null
 say "Installing WireGuard, nftables, unattended-upgrades and friends"
 apt-get install -y -qq wireguard-tools nftables curl ca-certificates python3 iproute2 iputils-ping \
-  unattended-upgrades >/dev/null
+  unattended-upgrades openssh-server picocom >/dev/null
 # Security updates from now on, every day, by themselves.
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
   > /etc/apt/apt.conf.d/20auto-upgrades
@@ -91,7 +91,9 @@ for line in open("/etc/os-release"):
     if line.startswith("PRETTY_NAME="):
         release = line.split("=", 1)[1].strip().strip('"')
 body = json.dumps({"token": os.environ["TOKEN"], "hostname": socket.gethostname(), "os_release": release,
-                   "wg_pubkey": pub, "salt_pubkey": open("/etc/salt/pki/minion/minion.pub").read()}).encode()
+                   "wg_pubkey": pub, "salt_pubkey": open("/etc/salt/pki/minion/minion.pub").read(),
+                   "ssh_hostkey": open("/etc/ssh/ssh_host_ed25519_key.pub").read().strip()
+                   if os.path.exists("/etc/ssh/ssh_host_ed25519_key.pub") else ""}).encode()
 req = urllib.request.Request(os.environ["PORTAL"] + "/agent/register", body, {"Content-Type": "application/json"})
 try:
     with urllib.request.urlopen(req, timeout=30) as resp:

@@ -12,8 +12,8 @@ license = {text = "MIT"}
 dependencies = []
 
 [project.optional-dependencies]
-web = ["flask>=3.1", "gunicorn>=22", "segno>=1.5"]
-dev = ["pytest>=7", "flask>=3.1", "segno>=1.5"]
+web = ["flask>=3.1", "gunicorn>=22", "segno>=1.5", "flask-sock>=0.7", "paramiko>=3.4"]
+dev = ["pytest>=7", "pyyaml>=6", "flask>=3.1", "segno>=1.5", "flask-sock>=0.7", "paramiko>=3.4"]
 
 [project.scripts]
 lse-hubd = "lse.hubd:main"

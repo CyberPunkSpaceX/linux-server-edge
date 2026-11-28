@@ -85,6 +85,8 @@ def register():
     except netcfg.Invalid as exc:
         return _bad(str(exc))
     sid = row["server_id"]
+    from . import console
+    ssh_hostkey = console.host_key(data.get("ssh_hostkey", ""))
     db = auth.db()
     if db.execute("SELECT 1 FROM servers WHERE wg_pubkey = ? AND id != ?", (wg, sid)).fetchone():
         return _bad("Another server already uses that WireGuard key.", 409)
@@ -99,8 +101,8 @@ def register():
     secret = secrets.token_urlsafe(32)
     db.execute("UPDATE enroll_tokens SET used = ? WHERE token_hash = ?", (time.time(), row["token_hash"]))
     db.execute("UPDATE servers SET status = 'enrolled', tunnel_ip = ?, wg_pubkey = ?, salt_pubkey = ?, agent_secret = ?, "
-               "hostname = ?, os_release = ?, enrolled_at = ?, last_seen = ? WHERE id = ?",
-               (ip, wg, salt, servers.sha(secret), str(data.get("hostname", ""))[:255],
+               "ssh_hostkey = ?, hostname = ?, os_release = ?, enrolled_at = ?, last_seen = ? WHERE id = ?",
+               (ip, wg, salt, servers.sha(secret), ssh_hostkey, str(data.get("hostname", ""))[:255],
                 str(data.get("os_release", ""))[:255], _now(), _now(), sid))
     db.commit()
     servers.publish()

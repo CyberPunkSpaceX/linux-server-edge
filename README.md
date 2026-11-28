@@ -17,6 +17,9 @@ or switch dies, the little Ubuntu box there is still on the line.
   - static routes for public IPs that must always use the box's own gateway (remote-access tools, your office);
   - firewall: open, or only the destinations you list (`10.20.0.0/16`, `8.8.8.8 udp 53`, `203.0.113.7 tcp 22,443`);
   - site networks: LANs behind the box that admins can reach through the tunnel.
+- **Console in the browser.** SSH to the box, or a USB serial console (any `/dev/ttyUSB*`, `/dev/ttyACM*` or
+  `/dev/serial/by-id/*`, baud picked per session), over the tunnel. Every session is logged: who, when,
+  from where, and the output, on the server's Session log page (client Admins and Super Admins).
 - **Can't strand a box.** After every change the box checks it can still reach the hub; if not, it rolls itself back.
 - **Same sign-in as Switch Config Builder:** users, Super Admin / Admin / Configurator / Read-only, clients and the
   "Which client?" picker, TOTP 2FA, API tokens, lockout.
@@ -26,7 +29,7 @@ or switch dies, the little Ubuntu box there is still on the line.
 
 | Service | Runs as | Job |
 |---|---|---|
-| `portal` | unprivileged, port 8089 | web UI, enrollment, writes the desired state |
+| `portal` | unprivileged, host network, port 8089 | web UI, enrollment, writes the desired state |
 | `hub` | host network + NET_ADMIN | `wg0`, peers, routes, nftables, NAT |
 | `salt` | host network | Salt master; accepts only the keys the portal lists; pushes changes |
 | `backup` | root, bind mount | nightly DB + hub key to `/mnt/gluster/backups/linux-server-edge` |

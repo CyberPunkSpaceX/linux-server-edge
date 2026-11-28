@@ -1,0 +1,20 @@
+{% extends "auth/base.html" %}
+{% block title %}Sessions · {{ s.name }} · Linux Server Edge{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('servers.detail', sid=s.id) }}">&larr; {{ s.name }}</a> · <a href="{{ url_for('console_page', sid=s.id) }}">Console</a></p>
+<h1>Session log: {{ s.name }}</h1>
+<section class="panel scroll">
+  {% if sessions %}
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>From</th><th>What</th><th>Minutes</th><th>Bytes in / out</th><th>End</th><th></th></tr></thead>
+    {% for r in sessions %}
+    <tr><td>{{ r.started_text }}</td><td>{{ r.username }}</td><td><code>{{ r.ip }}</code></td>
+      <td>{{ 'SSH' if r.kind == 'ssh' else 'Serial' }} <span class="muted">{{ r.target }}</span></td>
+      <td>{{ r.minutes }}{% if not r.ended %} <span class="badge on">open</span>{% endif %}</td>
+      <td>{{ r.bytes_in }} / {{ r.bytes_out }}</td><td class="muted">{{ r.result }}</td>
+      <td><a href="{{ url_for('session_log', sid=s.id, nid=r.id) }}">Output</a></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Nobody has opened a console here yet. The box sleeps peacefully, for now.</p>{% endif %}
+</section>
+{% endblock %}

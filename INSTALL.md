@@ -62,7 +62,7 @@ two-factor sign-in (required for Super Admins). Check **Hub**: the hub public ke
 ## 5. NPM proxy host
 
 NPM admin (:81) > **Hosts > Proxy Hosts > Add Proxy Host**: Domain `servers.cyberpunkx.ca`,
-Scheme `http`, Forward `10.40.45.210`, Port `8089`, **Block Common Exploits** on, **SSL** tab:
+Scheme `http`, Forward `10.40.45.200` (the hub node: the portal runs on its host network, so the VIP's routing mesh doesn't carry it), Port `8089`, **Websockets Support** on (the web terminal needs it), **Block Common Exploits** on, **SSL** tab:
 request a certificate, **Force SSL** on. Save.
 
 ## 6. Add your first box

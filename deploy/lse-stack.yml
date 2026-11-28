@@ -3,7 +3,9 @@
 #
 # Four services, all pinned to one node (LSE_NODE), because the volumes are local
 # and the FortiGate port forward for WireGuard points at that node's address:
-#   portal  web UI on :8089, unprivileged, normal routing mesh
+#   portal  web UI on :8089, unprivileged, host network (it opens SSH and serial
+#           console sessions to the boxes through wg0, so it must live on the hub node;
+#           point NPM at 10.40.45.200:8089, not the VIP)
 #   hub     WireGuard + nftables, host network + NET_ADMIN (Docker 20.10 or newer)
 #   salt    Salt master, host network, only reachable from the tunnel
 #   backup  nightly copy of the database and the hub key to /mnt/gluster/backups/linux-server-edge
@@ -28,11 +30,10 @@ services:
       LSE_REQUIRE_2FA: ${LSE_REQUIRE_2FA:-false}
       LSE_REQUIRE_2FA_ADMINS: ${LSE_REQUIRE_2FA_ADMINS:-true}
       LSE_SALT_VERSION: ${LSE_SALT_VERSION:-3007}
-    ports:
-      - target: 8080
-        published: ${LSE_PORT:-8089}
-        protocol: tcp
-        mode: ingress
+      LSE_PORT: ${LSE_PORT:-8089}
+      # NPM's address: X-Forwarded-For is only believed from private addresses.
+      LSE_TRUSTED_PROXIES: "1"
+    networks: [hostnet]
     read_only: true
     volumes:
       - lse_data:/data

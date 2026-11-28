@@ -115,3 +115,14 @@ def test_box_site_pfsense_direct():
     # incomplete settings fall back to the local gateway
     half = netcfg.pillar({**srv, "pf_pubkey": ""}, "wg.example.com:51820")["lse"]
     assert half["default_route"] == "local"
+
+
+def test_salt_state_renders():
+    import jinja2
+    import yaml
+    text = (ROOT / "salt" / "states" / "lse" / "init.sls").read_text()
+    pil = netcfg.pillar(_servers()[0], "wg.example.com:51820", "ssh-ed25519 AAAAkey lse-portal")
+    data = yaml.safe_load(jinja2.Template(text).render(pillar=pil))
+    assert data["/home/lse/.ssh/authorized_keys"]["file.managed"][0]["contents"].startswith('from="10.250.0.1",')
+    assert "lse-net-apply" in data and "lse-user" in data
+    assert yaml.safe_load(jinja2.Template(text).render(pillar={})) is None

@@ -3,8 +3,8 @@
 Done in PR 1: TOTP two-factor sign-in, one-use expiring install commands, unattended security
 updates on boxes, remove-server revokes peer + Salt key, per-server routes and firewall with rollback.
 
-1. **PR 2: Console.** ser2net on boxes (tunnel-only), xterm.js web terminal (port/baud picker), web SSH,
-   session audit log (who opened which console, when).
+1. **PR 2: Console.** Done: web SSH and serial console (SSH + picocom on the box, so no ser2net listener),
+   xterm.js terminal with port/baud picker, session audit log with output.
 2. **PR 3: Desktop.** Optional XFCE + xrdp + Firefox per box, RDP in the browser via guacd behind portal auth.
 3. **PR 4: Security.** Box hardening (SSH only over WireGuard, fail2ban, auditd); short-lived SSH
    certificates signed by the master; one-click kill switch (peer, keys, tokens, SSH certs); new boxes
