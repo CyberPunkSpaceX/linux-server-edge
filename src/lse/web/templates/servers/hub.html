@@ -1,0 +1,16 @@
+{% extends "auth/base.html" %}
+{% block title %}Hub · Linux Server Edge{% endblock %}
+{% block content %}
+<h1>Hub</h1>
+<section class="panel">
+  <table>
+    <tr><th>Endpoint boxes dial</th><td>{% if endpoint %}<code>{{ endpoint }}</code>{% else %}<span class="badge off">not set</span> set <code>LSE_WG_ENDPOINT</code> in the stack{% endif %}</td></tr>
+    <tr><th>Hub public key</th><td>{% if public_key %}<code>{{ public_key }}</code>{% else %}<span class="badge off">missing</span> the hub container hasn't started yet{% endif %}</td></tr>
+    <tr><th>Tunnel network</th><td><code>{{ net }}</code>, hub <code>{{ hub_ip }}</code>, listening on UDP {{ port }}</td></tr>
+    <tr><th>Admin networks</th><td>{% for n in admin_nets %}<code>{{ n }}</code> {% endfor %}<span class="hint">may open connections to boxes and site networks</span></td></tr>
+    <tr><th>Enrolled servers</th><td>{{ count }}</td></tr>
+    <tr><th>Hub last report</th><td>{% if status.updated %}{{ (status.updated|int) }} (unix time), applied state <code>{{ status.applied_version or '-' }}</code>{% else %}never{% endif %}
+      {% if status.error %}<div class="flash error">{{ status.error }}</div>{% endif %}</td></tr>
+  </table>
+</section>
+{% endblock %}
