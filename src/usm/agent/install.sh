@@ -153,6 +153,7 @@ PY
   uninstall)
     [ "$(id -u)" = 0 ] || { echo "Run with sudo." >&2; exit 1; }
     systemctl disable --now usm-checkin.timer wg-quick@usm0 salt-minion usm-net 2>/dev/null || true
+    ip link del usm1 2>/dev/null || true
     nft delete table inet usm 2>/dev/null || true
     nft delete table ip usm_nat 2>/dev/null || true
     rm -f /etc/wireguard/usm0.conf /etc/wireguard/usm0.key /etc/salt/minion.d/usm.conf /etc/salt/minion_id

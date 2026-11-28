@@ -187,3 +187,16 @@ def test_token_expiry_and_cancel(admin, app, hub_ready):
     admin.post(f"/servers/{sid}/token/cancel", data={"csrf_token": admin.csrf})
     assert anon.get(f"/agent/install/{token2}").status_code == 404
     assert anon.post("/agent/register", json={"token": token2}).status_code == 403
+
+
+def test_settings_pfsense_direct(admin, app, hub_ready, tmp_path):
+    sid = _enroll(admin, app)
+    base = {"csrf_token": admin.csrf, "default_route": "pfsense_direct", "egress_mode": "open"}
+    r = admin.post(f"/servers/{sid}/settings", data={**base, "pf_endpoint": "nope", "pf_pubkey": wg_pub(7),
+                                                    "pf_address": "10.99.0.2/24"}, follow_redirects=True)
+    assert b"should look like" in r.data
+    admin.post(f"/servers/{sid}/settings", data={**base, "pf_endpoint": "fw.site.example:51821", "pf_pubkey": wg_pub(7),
+                                                "pf_address": "10.99.0.2/24"})
+    pillar = data_json(tmp_path, "salt", "pillar", f"usm-{sid}.sls")["usm"]
+    assert pillar["default_route"] == "pfsense_direct"
+    assert pillar["pfsense_direct"] == {"endpoint": "fw.site.example:51821", "pubkey": wg_pub(7), "address": "10.99.0.2/24"}

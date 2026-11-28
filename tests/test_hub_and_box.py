@@ -95,3 +95,23 @@ def test_backup(tmp_path):
     assert sorted(p.name for p in out.iterdir()) == ["hub-2026-01-02.tar", "hub-2026-01-03.tar",
                                                        "usm-2026-01-02.db", "usm-2026-01-03.db"]
     assert tarfile.open(out / "hub-2026-01-03.tar").getnames() == ["private_key"]
+
+
+def test_box_site_pfsense_direct():
+    net = _load_usm_net()
+    srv = {**_servers()[1], "default_route": "pfsense_direct", "pf_endpoint": "fw.site.example:51821",
+           "pf_pubkey": wg_pub(7), "pf_address": "10.99.0.2/24", "egress_mode": "allowlist"}
+    cfg = netcfg.pillar(srv, "wg.example.com:51820")["usm"]
+    assert cfg["default_route"] == "pfsense_direct" and net.pf_endpoint(cfg) == ("fw.site.example", 51821)
+    gw = {"gateway": "192.168.1.1", "dev": "eth0"}
+    routes = net.wanted_routes(cfg, gw, "198.51.100.9", "198.51.100.20")
+    assert ["0.0.0.0/1", "dev", "usm1"] in routes and ["0.0.0.0/1", "dev", "usm0"] not in routes
+    assert ["198.51.100.20/32", "via", "192.168.1.1", "dev", "eth0"] in routes
+    assert "ip daddr 198.51.100.20 udp dport 51821 accept" in net.render_nft(cfg, "198.51.100.9", "198.51.100.20")
+    # the hub neither NATs nor policy-routes it
+    state = netcfg.hub_state([srv], 51820, [])
+    assert "masquerade" not in hubd.render_nft(state).split("usm_hub_nat {\n", 2)[-1]
+    assert hubd.pfsense_tables(state) == {}
+    # incomplete settings fall back to the local gateway
+    half = netcfg.pillar({**srv, "pf_pubkey": ""}, "wg.example.com:51820")["usm"]
+    assert half["default_route"] == "local"

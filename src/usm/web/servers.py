@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS servers (
     os_release TEXT NOT NULL DEFAULT '',
     default_route TEXT NOT NULL DEFAULT 'local',
     pfsense_ip TEXT NOT NULL DEFAULT '',
+    pf_endpoint TEXT NOT NULL DEFAULT '',         -- pfsense_direct: the site pfSense's WireGuard endpoint
+    pf_pubkey TEXT NOT NULL DEFAULT '',           -- ... its public key
+    pf_address TEXT NOT NULL DEFAULT '',          -- ... and this box's address in that tunnel
     egress_mode TEXT NOT NULL DEFAULT 'open',
     egress_rules TEXT NOT NULL DEFAULT '[]',
     site_networks TEXT NOT NULL DEFAULT '[]',
@@ -266,6 +269,11 @@ def settings(sid: int):
         pfsense = netcfg.next_hop(f.get("pfsense_ip", ""))
         if route == "pfsense" and not pfsense:
             raise netcfg.Invalid("Give the pfSense address the hub should send this server's traffic to.")
+        pf_endpoint = pf_pubkey = pf_address = ""
+        if route == "pfsense_direct" or any(f.get(k, "").strip() for k in ("pf_endpoint", "pf_pubkey", "pf_address")):
+            pf_endpoint = netcfg.endpoint(f.get("pf_endpoint", ""))
+            pf_pubkey = netcfg.wg_key(f.get("pf_pubkey", ""))
+            pf_address = netcfg.interface_address(f.get("pf_address", ""))
         mode = f.get("egress_mode", "open")
         if mode not in netcfg.EGRESS_MODES:
             raise netcfg.Invalid("Pick a firewall mode.")
@@ -280,9 +288,9 @@ def settings(sid: int):
         flash(str(exc), "error")
         return redirect(url_for("servers.detail", sid=sid))
     auth.db().execute(
-        "UPDATE servers SET default_route = ?, pfsense_ip = ?, egress_mode = ?, egress_rules = ?, site_networks = ?, "
-        "public_routes = ?, notes = ? WHERE id = ?",
-        (route, pfsense, mode, json.dumps(rules), json.dumps(sites), json.dumps(public),
+        "UPDATE servers SET default_route = ?, pfsense_ip = ?, pf_endpoint = ?, pf_pubkey = ?, pf_address = ?, "
+        "egress_mode = ?, egress_rules = ?, site_networks = ?, public_routes = ?, notes = ? WHERE id = ?",
+        (route, pfsense, pf_endpoint, pf_pubkey, pf_address, mode, json.dumps(rules), json.dumps(sites), json.dumps(public),
          f.get("notes", "")[:4000], sid))
     auth.db().commit()
     publish()

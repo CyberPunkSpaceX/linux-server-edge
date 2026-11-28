@@ -26,7 +26,8 @@ from typing import Iterable
 
 DEFAULT_ROUTES = {"local": "Local gateway (tunnel for management only)",
                   "master": "Through the master (hub NATs it out)",
-                  "pfsense": "Through the pfSense (hub forwards it there)"}
+                  "pfsense": "Through a pfSense in the homelab (hub forwards it there)",
+                  "pfsense_direct": "Through a pfSense at the site (its own WireGuard tunnel)"}
 EGRESS_MODES = {"open": "Open (no limit)", "allowlist": "Only the destinations listed"}
 PROTOS = ("any", "tcp", "udp", "icmp")
 MAX_LINES = 200
@@ -178,6 +179,29 @@ def next_hop(text: str) -> str:
     return str(ip)
 
 
+HOSTPORT_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}:\d{1,5}$")
+
+
+def endpoint(text: str) -> str:
+    """host:port of a WireGuard peer, such as pfsense.example.com:51820."""
+    text = (text or "").strip()
+    if not HOSTPORT_RE.match(text) or not 1 <= int(text.rsplit(":", 1)[1]) <= 65535:
+        raise Invalid(f"'{text}' should look like pfsense.example.com:51820 or 203.0.113.5:51820.")
+    return text
+
+
+def interface_address(text: str) -> str:
+    """The box's address inside the pfSense tunnel, with prefix, such as 10.99.0.2/24."""
+    text = (text or "").strip()
+    try:
+        iface = ipaddress.ip_interface(text)
+    except ValueError:
+        raise Invalid(f"'{text}' should look like 10.99.0.2/24.") from None
+    if iface.version != 4 or "/" not in text or iface.network.overlaps(tunnel_net()):
+        raise Invalid(f"The pfSense tunnel address {text} must be IPv4 with a prefix, outside {tunnel_net()}.")
+    return str(iface)
+
+
 def overlapping_sites(mine: list[str], others: dict[str, list[str]]) -> str | None:
     """Two servers can't both claim the same site network (WireGuard would move it to the last one)."""
     for name, nets in others.items():
@@ -193,6 +217,8 @@ def _config(server: dict) -> dict:
     return {
         "default_route": server["default_route"] if server["default_route"] in DEFAULT_ROUTES else "local",
         "pfsense_ip": server.get("pfsense_ip") or "",
+        "pfsense_direct": {"endpoint": server.get("pf_endpoint") or "", "pubkey": server.get("pf_pubkey") or "",
+                           "address": server.get("pf_address") or ""},
         "egress": {"mode": server["egress_mode"] if server["egress_mode"] in EGRESS_MODES else "open",
                    "rules": json.loads(server.get("egress_rules") or "[]")},
         "site_networks": json.loads(server.get("site_networks") or "[]"),
@@ -209,6 +235,8 @@ def hub_state(servers: list[dict], listen_port: int, admin_nets: list[str]) -> d
         cfg = _config(s)
         if cfg["default_route"] == "pfsense" and not cfg["pfsense_ip"]:
             cfg["default_route"] = "local"  # nowhere to send it: keep the box on its own gateway
+        if cfg["default_route"] == "pfsense_direct" and not all(cfg["pfsense_direct"].values()):
+            cfg["default_route"] = "local"
         peers.append({"id": s["id"], "name": s["name"], "client_id": s["client_id"], "pubkey": s["wg_pubkey"],
                       "tunnel_ip": s["tunnel_ip"],
                       "allowed_ips": [f"{s['tunnel_ip']}/32", *cfg["site_networks"]], **cfg})
@@ -221,6 +249,8 @@ def hub_state(servers: list[dict], listen_port: int, admin_nets: list[str]) -> d
 def pillar(server: dict, endpoint: str) -> dict:
     """The Salt pillar for one box (written as JSON, which is valid YAML)."""
     cfg = _config(server)
+    if cfg["default_route"] == "pfsense_direct" and not all(cfg["pfsense_direct"].values()):
+        cfg["default_route"] = "local"
     host, _, port = endpoint.rpartition(":")
     return {"usm": {"server_id": server["id"], "tunnel": {
         "iface": "usm0", "address": server["tunnel_ip"], "hub_ip": str(hub_ip()), "tunnel_net": str(tunnel_net()),

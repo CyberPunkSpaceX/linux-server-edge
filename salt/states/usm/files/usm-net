@@ -5,8 +5,10 @@ Salt writes /etc/usm/net.json (from the portal) and runs ``usm-net apply``.
 
 * Routes: the tunnel network goes into usm0; the public IPs you listed (and
   the hub endpoint) always go out the box's own gateway; with the default
-  route set to the master or pfSense, 0.0.0.0/1 and 128.0.0.0/1 go into the
-  tunnel. The box's original default route is never deleted, so taking those
+  route set to the master or the homelab pfSense, 0.0.0.0/1 and 128.0.0.0/1
+  go into usm0. With "pfSense at the site", usm-net brings up a second
+  WireGuard interface, usm1, to that pfSense (same box key) and sends those
+  two halves there instead; usm0 stays up for management. The box's original default route is never deleted, so taking those
   two away is all a rollback needs.
 * Firewall: nftables table ``inet usm``. Egress "allowlist" drops everything
   the box sends except the tunnel, DNS, DHCP, NTP and the listed rules. Site
@@ -59,7 +61,18 @@ def _rule(r: dict) -> str:
     return f"{dst} accept"
 
 
-def render_nft(cfg: dict, endpoint_ip: str | None) -> str:
+PF_IFACE = "usm1"
+
+
+def pf_endpoint(cfg: dict) -> tuple[str, int] | None:
+    """(host, port) of the site pfSense when the default route goes there directly."""
+    if cfg.get("default_route") != "pfsense_direct":
+        return None
+    host, _, port = (cfg.get("pfsense_direct") or {}).get("endpoint", "").rpartition(":")
+    return (host, int(port)) if host and port else None
+
+
+def render_nft(cfg: dict, endpoint_ip: str | None, pf_ip: str | None = None) -> str:
     """The whole ruleset for our two tables, replaced in one ``nft -f`` (atomic)."""
     t = cfg["tunnel"]
     egress = cfg.get("egress") or {}
@@ -71,6 +84,8 @@ def render_nft(cfg: dict, endpoint_ip: str | None) -> str:
                 '    oif "lo" accept', "    ct state established,related accept"]
         if endpoint_ip:
             out.append(f"    ip daddr {endpoint_ip} udp dport {t['endpoint_port']} accept")
+        if pf_ip and pf_endpoint(cfg):
+            out.append(f"    ip daddr {pf_ip} udp dport {pf_endpoint(cfg)[1]} accept")
         out += [f'    oifname "{t["iface"]}" ip daddr {t["tunnel_net"]} accept',
                 "    meta l4proto { tcp, udp } th dport 53 accept",
                 "    udp sport 68 udp dport 67 accept",
@@ -89,7 +104,7 @@ def render_nft(cfg: dict, endpoint_ip: str | None) -> str:
     return "\n".join(out) + "\n"
 
 
-def wanted_routes(cfg: dict, gw: dict | None, endpoint_ip: str | None) -> list[list[str]]:
+def wanted_routes(cfg: dict, gw: dict | None, endpoint_ip: str | None, pf_ip: str | None = None) -> list[list[str]]:
     """Routes as ``ip route replace`` arguments."""
     t = cfg["tunnel"]
     routes = [[t["tunnel_net"], "dev", t["iface"]]]
@@ -98,13 +113,55 @@ def wanted_routes(cfg: dict, gw: dict | None, endpoint_ip: str | None) -> list[l
         extra = list(cfg.get("public_routes") or [])
         if endpoint_ip:
             extra.append(f"{endpoint_ip}/32")
+        if pf_ip and cfg.get("default_route") == "pfsense_direct":
+            extra.append(f"{pf_ip}/32")
         for net in dict.fromkeys(extra):
             routes.append([net, *via])
     if cfg.get("default_route") in ("master", "pfsense"):
         if not (gw and endpoint_ip):
             raise RuntimeError("won't send the default route into the tunnel without a route to the hub endpoint")
         routes += [[net, "dev", t["iface"]] for net in SPLIT_DEFAULT]
+    elif cfg.get("default_route") == "pfsense_direct":
+        if not (gw and pf_ip):
+            raise RuntimeError("won't send the default route to the site pfSense without a route to its endpoint")
+        routes += [[net, "dev", PF_IFACE] for net in SPLIT_DEFAULT]
     return routes
+
+
+def pf_tunnel(cfg: dict, pf_ip: str | None) -> None:
+    """Bring usm1 (the site pfSense tunnel) up, or take it away when it isn't wanted."""
+    exists = subprocess.run(["ip", "link", "show", PF_IFACE], capture_output=True).returncode == 0
+    ep = pf_endpoint(cfg)
+    if not ep:
+        if exists:
+            run("ip", "link", "del", PF_IFACE, check=False)
+        return
+    if not pf_ip:
+        raise RuntimeError(f"can't resolve the site pfSense {ep[0]}")
+    pf = cfg["pfsense_direct"]
+    key = Path(f"/etc/wireguard/{cfg['tunnel']['iface']}.key").read_text().strip()
+    conf = (f"[Interface]\nPrivateKey = {key}\n\n[Peer]\nPublicKey = {pf['pubkey']}\n"
+            f"Endpoint = {pf_ip}:{ep[1]}\nAllowedIPs = 0.0.0.0/0\nPersistentKeepalive = 25\n")
+    path = Path("/run/usm") / f"{PF_IFACE}.conf"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(conf)
+    if not exists:
+        run("ip", "link", "add", PF_IFACE, "type", "wireguard")
+    run("wg", "syncconf", PF_IFACE, str(path))
+    run("ip", "address", "replace", pf["address"], "dev", PF_IFACE)
+    run("ip", "link", "set", PF_IFACE, "mtu", "1420", "up")
+
+
+def pf_handshake(seconds: int = WAIT_SECONDS) -> bool:
+    until = time.time() + seconds
+    while time.time() < until:
+        out = subprocess.run(["wg", "show", PF_IFACE, "latest-handshakes"], capture_output=True, text=True).stdout
+        if any(int(line.split()[-1]) > 0 for line in out.strip().splitlines() if line.split()):
+            return True
+        time.sleep(2)
+    return False
 
 
 # -------------------------------------------------------------- applying
@@ -156,7 +213,10 @@ def do_apply(cfg: dict) -> None:
     t = cfg["tunnel"]
     gw = local_gateway(t["iface"])
     endpoint_ip = resolve(t["endpoint_host"])
-    routes = wanted_routes(cfg, gw, endpoint_ip)
+    ep = pf_endpoint(cfg)
+    pf_ip = resolve(ep[0]) if ep else None
+    pf_tunnel(cfg, pf_ip)
+    routes = wanted_routes(cfg, gw, endpoint_ip, pf_ip)
     before = (_load(APPLIED) or {}).get("routes", [])
     for r in routes:
         run("ip", "route", "replace", *r)
@@ -167,7 +227,7 @@ def do_apply(cfg: dict) -> None:
     if cfg.get("site_networks"):
         run("sysctl", "-q", "-w", "net.ipv4.ip_forward=1")
         Path("/etc/sysctl.d/90-usm.conf").write_text("# Ubuntu Server Manager: site networks\nnet.ipv4.ip_forward = 1\n")
-    run("nft", "-f", "-", data=render_nft(cfg, endpoint_ip))
+    run("nft", "-f", "-", data=render_nft(cfg, endpoint_ip, pf_ip))
     _save(APPLIED, {"routes": routes, "at": time.time()})
     log(f"applied: default route {cfg.get('default_route', 'local')}, egress {cfg.get('egress', {}).get('mode', 'open')}, "
         f"{len(cfg.get('site_networks') or [])} site network(s), {len(cfg.get('public_routes') or [])} public route(s)")
@@ -201,7 +261,7 @@ def apply(boot: bool = False) -> int:
     _timer(arm=True)
     try:
         do_apply(cfg)
-        ok = hub_answers(cfg["tunnel"]["hub_ip"])
+        ok = hub_answers(cfg["tunnel"]["hub_ip"]) and (not pf_endpoint(cfg) or pf_handshake())
     except RuntimeError as exc:
         log(f"failed: {exc}")
         ok = False
@@ -210,7 +270,7 @@ def apply(boot: bool = False) -> int:
         _timer(arm=False)
         log("hub answers: settings kept")
         return 0
-    log("hub does not answer: rolling back to the last good settings")
+    log("hub (or the site pfSense) does not answer: rolling back to the last good settings")
     do_apply(good or safe(cfg))
     _timer(arm=False)
     return 1

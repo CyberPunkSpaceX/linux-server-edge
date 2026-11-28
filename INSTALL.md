@@ -26,8 +26,16 @@ Optional, to reach boxes and site networks straight from the LAN (the hub NATs a
 so the boxes see 10.250.0.1): **Network > Static Routes > Create New**, Destination `10.250.0.0/16`,
 Gateway `10.40.45.200`, Interface your LAN.
 
-**Default route via pfSense**: give the server the pfSense's address in the portal, and on the
-pfSense add a static route `10.250.0.0/16` via `10.40.45.200` so replies find their way back.
+**Default route via pfSense**, picked per server:
+
+- *pfSense in the homelab*: give the server the pfSense's LAN address in the portal, and on the
+  pfSense add a static route `10.250.0.0/16` via `10.40.45.200` so replies find their way back.
+- *pfSense at the site*: the box gets its own WireGuard tunnel (`usm1`) straight to that pfSense.
+  On the pfSense: **VPN > WireGuard > Tunnels > Add Tunnel** (listen port, e.g. 51821), then
+  **Peers > Add Peer** with the server's public key from the portal and Allowed IPs = the box's
+  tunnel address as a /32. Assign the tunnel as an interface, allow it in the firewall, add an
+  outbound NAT rule. In the portal enter the pfSense endpoint, its tunnel public key and the box's
+  address (e.g. `10.99.0.2/24`). The management tunnel to the hub stays up either way.
 
 ## 3. Deploy the stack
 
