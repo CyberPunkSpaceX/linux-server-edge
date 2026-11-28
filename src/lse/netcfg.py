@@ -246,7 +246,7 @@ def hub_state(servers: list[dict], listen_port: int, admin_nets: list[str]) -> d
     return state
 
 
-def pillar(server: dict, endpoint: str) -> dict:
+def pillar(server: dict, endpoint: str, portal_key: str = "") -> dict:
     """The Salt pillar for one box (written as JSON, which is valid YAML)."""
     cfg = _config(server)
     if cfg["default_route"] == "pfsense_direct" and not all(cfg["pfsense_direct"].values()):
@@ -254,7 +254,8 @@ def pillar(server: dict, endpoint: str) -> dict:
     host, _, port = endpoint.rpartition(":")
     return {"lse": {"server_id": server["id"], "tunnel": {
         "iface": "lse0", "address": server["tunnel_ip"], "hub_ip": str(hub_ip()), "tunnel_net": str(tunnel_net()),
-        "endpoint_host": host or endpoint, "endpoint_port": int(port or 51820)}, **cfg}}
+        "endpoint_host": host or endpoint, "endpoint_port": int(port or 51820)},
+        "ssh": {"user": "lse", "portal_key": portal_key, "from": str(hub_ip())}, **cfg}}
 
 
 def config_hash(data: dict) -> str:

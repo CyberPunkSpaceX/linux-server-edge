@@ -3,6 +3,8 @@
 {% block content %}
 <p><a href="{{ url_for('servers.list_page') }}">&larr; Servers</a></p>
 <h1>{{ s.name }}
+  {% if can_edit and s.status == 'enrolled' %}<a class="btn small" href="{{ url_for('console_page', sid=s.id) }}">Console</a>{% endif %}
+  {% if can_admin and s.status == 'enrolled' %}<a class="btn small secondary" href="{{ url_for('sessions_page', sid=s.id) }}">Session log</a>{% endif %}
   {% if s.status == 'pending' %}<span class="badge">waiting for install</span>
   {% elif online %}<span class="badge on">online</span>{% else %}<span class="badge off">offline</span>{% endif %}</h1>
 

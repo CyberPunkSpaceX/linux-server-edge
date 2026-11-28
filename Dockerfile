@@ -20,8 +20,10 @@ ENV LSE_DATA_DIR=/data HOME=/tmp
 COPY --from=build /wheels /wheels
 RUN pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
 USER lse
+ENV LSE_PORT=8080
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz').status==200 else 1)"
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('LSE_PORT','8080')).status==200 else 1)"
 # Access logs are off on purpose: install links carry enrollment tokens.
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--timeout", "120", "--preload", "lse.web:create_app()"]
+# Threads, because each open web terminal holds one for as long as it is open.
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${LSE_PORT} --workers 2 --worker-class gthread --threads 32 --timeout 120 --preload 'lse.web:create_app()'"]
