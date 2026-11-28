@@ -17,9 +17,9 @@ sudo mkdir -p /mnt/gluster/backups/linux-server-edge
 1. Sign in to the FortiGate (https://10.40.45.1:444).
 2. **Policy & Objects > Virtual IPs > Create New > Virtual IP.**
    - Name `lse-wireguard`, Interface: your WAN, External IP `0.0.0.0`, Mapped IP `10.40.45.200`.
-   - Turn on **Port Forwarding**, Protocol **UDP**, External port `51820`, Map to port `51820`. **OK.**
+   - Turn on **Port Forwarding**, Protocol **UDP**, External port `51821`, Map to port `51821`. **OK.**
 3. **Policy & Objects > Firewall Policy > Create New**: Incoming WAN, Outgoing your LAN, Source `all`,
-   Destination `lse-wireguard`, Service `ALL_UDP` (or a custom UDP/51820 service), Action **ACCEPT**, NAT **off**. **OK.**
+   Destination `lse-wireguard`, Service `ALL_UDP` (or a custom UDP/51821 service), Action **ACCEPT**, NAT **off**. **OK.**
 4. DNS: add an A record `wg.cyberpunkx.ca` pointing at your public IP.
 
 Optional, to reach boxes and site networks straight from the LAN (the hub NATs admin traffic,
@@ -31,7 +31,7 @@ Gateway `10.40.45.200`, Interface your LAN.
 - *pfSense in the homelab*: give the server the pfSense's LAN address in the portal, and on the
   pfSense add a static route `10.250.0.0/16` via `10.40.45.200` so replies find their way back.
 - *pfSense at the site*: the box gets its own WireGuard tunnel (`lse1`) straight to that pfSense.
-  On the pfSense: **VPN > WireGuard > Tunnels > Add Tunnel** (listen port, e.g. 51821), then
+  On the pfSense: **VPN > WireGuard > Tunnels > Add Tunnel** (listen port, e.g. 51822), then
   **Peers > Add Peer** with the server's public key from the portal and Allowed IPs = the box's
   tunnel address as a /32. Assign the tunnel as an interface, allow it in the firewall, add an
   outbound NAT rule. In the portal enter the pfSense endpoint, its tunnel public key and the box's
@@ -46,7 +46,8 @@ environment variables:
 |---|---|
 | `LSE_NODE` | `CP-DOCKER-SWARM-01` |
 | `LSE_PUBLIC_URL` | `https://servers.cyberpunkx.ca` |
-| `LSE_WG_ENDPOINT` | `wg.cyberpunkx.ca:51820` |
+| `LSE_WG_ENDPOINT` | `wg.cyberpunkx.ca:51821` |
+| `LSE_WG_PORT` | `51821` (NetBird already has 51820 on SWARM-01) |
 
 Or on SWARM-01:
 
