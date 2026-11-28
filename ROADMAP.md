@@ -1,0 +1,16 @@
+# Roadmap
+
+Done in PR 1: TOTP two-factor sign-in, one-use expiring install commands, unattended security
+updates on boxes, remove-server revokes peer + Salt key, per-server routes and firewall with rollback.
+
+1. **PR 2: Console.** ser2net on boxes (tunnel-only), xterm.js web terminal (port/baud picker), web SSH,
+   session audit log (who opened which console, when).
+2. **PR 3: Desktop.** Optional XFCE + xrdp + Firefox per box, RDP in the browser via guacd behind portal auth.
+3. **PR 4: Security.** Box hardening (SSH only over WireGuard, fail2ban, auditd); short-lived SSH
+   certificates signed by the master; one-click kill switch (peer, keys, tokens, SSH certs); new boxes
+   stay pending until an admin approves them.
+4. **PR 5: Health and alerts.** Dashboard (tunnel, last handshake, CPU, disk, temperature, WAN/Starlink
+   latency graph); offline alerts by SMTP or ntfy.
+5. **PR 6: Links and power.** Cellular/LTE fallback route; Wake-on-LAN; smart PDU power-cycle.
+6. **PR 7: Integrations.** Scheduled switch config backups over the console to /mnt/gluster/backups;
+   NetBox auto-sync of boxes.
