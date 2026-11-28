@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ubuntu-server-manager"
+version = "0.1.0"
+description = "Out-of-band hub for Ubuntu servers: WireGuard tunnels, Salt, per-server firewall and routes"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+web = ["flask>=3.1", "gunicorn>=22", "segno>=1.5"]
+dev = ["pytest>=7", "flask>=3.1", "segno>=1.5"]
+
+[project.scripts]
+usm-hubd = "usm.hubd:main"
+usm-backup = "usm.backup:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+usm = ["web/templates/*.html", "web/templates/*/*.html", "web/static/*.png", "agent/*.sh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

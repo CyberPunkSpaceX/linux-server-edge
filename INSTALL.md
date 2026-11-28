@@ -1,0 +1,77 @@
+# Installing Ubuntu Server Manager
+
+The homelab version: Swarm managers CP-DOCKER-SWARM-01/02/03, hub pinned to
+**CP-DOCKER-SWARM-01 (10.40.45.200)**. Swap the names for your own if they differ.
+
+## 1. Prepare the hub node (once, on SWARM-01)
+
+```
+docker version --format '{{.Server.Version}}'     # must be 20.10 or newer (cap_add in stacks)
+sudo modprobe wireguard && echo wireguard | sudo tee /etc/modules-load.d/wireguard.conf
+cat /proc/sys/net/ipv4/ip_forward                 # must print 1 (Docker normally sets it)
+sudo mkdir -p /mnt/gluster/backups/ubuntu-server-manager
+```
+
+## 2. FortiGate: let boxes reach the hub
+
+1. Sign in to the FortiGate (https://10.40.45.1:444).
+2. **Policy & Objects > Virtual IPs > Create New > Virtual IP.**
+   - Name `usm-wireguard`, Interface: your WAN, External IP `0.0.0.0`, Mapped IP `10.40.45.200`.
+   - Turn on **Port Forwarding**, Protocol **UDP**, External port `51820`, Map to port `51820`. **OK.**
+3. **Policy & Objects > Firewall Policy > Create New**: Incoming WAN, Outgoing your LAN, Source `all`,
+   Destination `usm-wireguard`, Service `ALL_UDP` (or a custom UDP/51820 service), Action **ACCEPT**, NAT **off**. **OK.**
+4. DNS: add an A record `wg.cyberpunkx.ca` pointing at your public IP.
+
+Optional, to reach boxes and site networks straight from the LAN (the hub NATs admin traffic,
+so the boxes see 10.250.0.1): **Network > Static Routes > Create New**, Destination `10.250.0.0/16`,
+Gateway `10.40.45.200`, Interface your LAN.
+
+**Default route via pfSense**: give the server the pfSense's address in the portal, and on the
+pfSense add a static route `10.250.0.0/16` via `10.40.45.200` so replies find their way back.
+
+## 3. Deploy the stack
+
+Portainer: **Stacks > Add stack**, name `usm`, paste `deploy/usm-stack.yml`, and add these
+environment variables:
+
+| Name | Value |
+|---|---|
+| `USM_NODE` | `CP-DOCKER-SWARM-01` |
+| `USM_PUBLIC_URL` | `https://servers.cyberpunkx.ca` |
+| `USM_WG_ENDPOINT` | `wg.cyberpunkx.ca:51820` |
+
+Or on SWARM-01:
+
+```
+USM_NODE=CP-DOCKER-SWARM-01 docker stack deploy -c deploy/usm-stack.yml --with-registry-auth usm
+```
+
+## 4. First sign-in
+
+Open http://10.40.45.200:8089, sign in as **admin / admin**, choose a new password, set up
+two-factor sign-in (required for Super Admins). Check **Hub**: the hub public key should show.
+
+## 5. NPM proxy host
+
+NPM admin (:81) > **Hosts > Proxy Hosts > Add Proxy Host**: Domain `servers.cyberpunkx.ca`,
+Scheme `http`, Forward `10.40.45.210`, Port `8089`, **Block Common Exploits** on, **SSL** tab:
+request a certificate, **Force SSL** on. Save.
+
+## 6. Add your first box
+
+Portal > pick the client > **Servers > Add server** > pick how long the command stays valid >
+copy the command > paste it on the box. Done when it says *Welcome to the hive*.
+
+## Backups and restore
+
+The `backup` service writes `usm-<date>.db` and `hub-<date>.tar` to
+`/mnt/gluster/backups/ubuntu-server-manager` at 02:30 (container `TZ`, default UTC), keeping 14.
+Restore: stop the stack, copy the `.db` into the `usm_data` volume as `usm.db`, untar the hub
+tar into the `usm_hub` volume, start the stack. Without the hub key every box has to re-enroll.
+
+## Good to know
+
+- Docker sets the FORWARD policy to drop; the hub adds `DOCKER-USER` accept rules for `wg0`
+  and does the real filtering in its own nftables table `inet usm_hub`.
+- Salt ports 4505/4506 are dropped from anywhere except `wg0` and loopback.
+- On a box: `sudo usm-agent status`, `sudo usm-net show`, `sudo usm-agent uninstall`.

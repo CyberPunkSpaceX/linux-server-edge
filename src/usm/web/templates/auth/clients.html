@@ -1,0 +1,32 @@
+{% extends "auth/base.html" %}
+{% block title %}Clients · Ubuntu Server Manager{% endblock %}
+{% block content %}
+<h1>Clients</h1>
+<p class="hint">Each client has its own servers and its own tunnel subnet, so one client's boxes can never reach another's.
+  Who can open a client is set on <a href="{{ url_for('auth.users') }}">Users</a>.</p>
+{% if server_admin %}
+<form class="panel" method="post" action="{{ url_for('clients.clients_create') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Add a client</h2>
+  <div class="inline"><input type="text" name="name" required maxlength="80" placeholder="Acme Corp" aria-label="Client name">
+    <button type="submit">Add client</button></div>
+</form>
+{% endif %}
+<section class="panel scroll">
+  <table>
+    <thead><tr><th>Client</th><th>Tunnel subnet</th><th>Servers</th>{% if server_admin %}<th></th>{% endif %}</tr></thead>
+    {% for c in clients %}
+    <tr>
+      <td><b>{{ c.name }}</b></td><td><code>{{ c.subnet }}</code></td><td>{{ c.servers }}</td>
+      {% if server_admin %}<td>
+        <form class="inline" method="post" action="{{ url_for('clients.client_update', cid=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="text" name="name" value="{{ c.name }}" maxlength="80" aria-label="New name for {{ c.name }}">
+          <button class="small secondary" name="action" value="rename">Rename</button>
+          <button class="small danger" name="action" value="delete" onclick="return confirm('Delete {{ c.name }}?')">Delete</button>
+        </form></td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

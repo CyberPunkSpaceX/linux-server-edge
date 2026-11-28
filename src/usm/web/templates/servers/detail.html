@@ -1,0 +1,88 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ s.name }} · Ubuntu Server Manager{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('servers.list_page') }}">&larr; Servers</a></p>
+<h1>{{ s.name }}
+  {% if s.status == 'pending' %}<span class="badge">waiting for install</span>
+  {% elif online %}<span class="badge on">online</span>{% else %}<span class="badge off">offline</span>{% endif %}</h1>
+
+{% if install %}
+<section class="panel" style="border-color: var(--accent)">
+  <h2>Install command</h2>
+  <p>Run this on the Ubuntu box (20.04 or newer). It works <b>once</b> and for <b>{{ token_label }}</b>,
+    and this is the only time it is shown.</p>
+  <pre class="cmd" id="cmd">{{ install }}</pre>
+  <button class="small secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('cmd').textContent)">Copy</button>
+  {% if not hub_ready %}<p class="flash error">The hub isn't ready yet (no WireGuard key or no endpoint), so the command will refuse to run. See the Hub page.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Tunnel</h2>
+  <table>
+    <tr><th>Tunnel address</th><td><code>{{ s.tunnel_ip or 'given at install' }}</code></td></tr>
+    <tr><th>Salt minion</th><td><code>{{ minion }}</code></td></tr>
+    <tr><th>Host name</th><td>{{ s.hostname or '-' }} <span class="muted">{{ s.os_release }}</span></td></tr>
+    <tr><th>Enrolled</th><td>{{ s.enrolled_at or 'not yet' }}</td></tr>
+    <tr><th>Last check-in</th><td>{{ s.last_seen or 'never' }}</td></tr>
+    <tr><th>WireGuard key</th><td><code class="small-text">{{ s.wg_pubkey or '-' }}</code></td></tr>
+  </table>
+  {% if can_edit %}
+  <form class="inline" method="post" action="{{ url_for('servers.token', sid=s.id) }}" style="margin-top:10px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <select name="minutes" aria-label="Valid for">{% for m, label in token_choices.items() %}<option value="{{ m }}"{% if m == 60 %} selected{% endif %}>valid {{ label }}</option>{% endfor %}</select>
+    <button class="small secondary">{{ 'New install command' if s.status == 'pending' else 'Reinstall command (new keys)' }}</button>
+  </form>
+  {% if token_live %}
+  <form class="inline" method="post" action="{{ url_for('servers.token_cancel', sid=s.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <span class="badge">an install command is still valid</span>
+    <button class="small danger">Cancel it now</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+
+<form class="panel" method="post" action="{{ url_for('servers.settings', sid=s.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Routing and firewall</h2>
+  <fieldset {% if not can_edit %}disabled{% endif %}>
+  <div class="field"><label for="dr">Default route</label>
+    <select id="dr" name="default_route" onchange="document.getElementById('pf').hidden = this.value !== 'pfsense'">
+      {% for k, label in routes.items() %}<option value="{{ k }}"{% if s.default_route == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+  <div class="field" id="pf"{% if s.default_route != 'pfsense' %} hidden{% endif %}><label for="pfip">pfSense address <span class="hint">(next hop the hub sends this server's internet traffic to)</span></label>
+    <input id="pfip" type="text" name="pfsense_ip" value="{{ s.pfsense_ip }}" placeholder="10.40.45.254"></div>
+  <div class="field"><label for="pr">Static routes for public IPs <span class="hint">(one per line; always out the box's own gateway, for example your office IP and remote-access tools)</span></label>
+    <textarea id="pr" name="public_routes" rows="4" placeholder="203.0.113.10/32  # office">{{ public_text }}</textarea></div>
+  <div class="field"><label for="em">Firewall: what this server may reach</label>
+    <select id="em" name="egress_mode">
+      {% for k, label in egress_modes.items() %}<option value="{{ k }}"{% if s.egress_mode == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="er">Allowed destinations <span class="hint">(one per line: network [any|tcp|udp|icmp] [ports]. The tunnel, DNS, DHCP and NTP always work.)</span></label>
+    <textarea id="er" name="egress_rules" rows="6" placeholder="10.20.0.0/16&#10;198.51.100.7 tcp 22,443&#10;8.8.8.8 udp 53">{{ rules_text }}</textarea></div>
+  <div class="field"><label for="sn">Site networks <span class="hint">(LANs behind this box that admins may reach through the tunnel, the out-of-band part)</span></label>
+    <textarea id="sn" name="site_networks" rows="3" placeholder="192.168.10.0/24">{{ sites_text }}</textarea></div>
+  <div class="field"><label for="nt">Notes</label>
+    <textarea id="nt" name="notes" rows="3">{{ s.notes }}</textarea></div>
+  {% if can_edit %}<button type="submit">Save and apply</button>
+  <p class="hint">After a change the box checks it can still reach the hub. If not, it rolls back by itself within a minute, so a typo can't strand it.</p>{% endif %}
+  </fieldset>
+</form>
+
+{% if can_admin %}
+<form class="panel" method="post" action="{{ url_for('servers.delete', sid=s.id) }}" onsubmit="return confirm('Remove {{ s.name }}? Its tunnel and Salt key stop working at once.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Remove server</h2>
+  <p class="muted">Revokes its WireGuard peer and Salt key. Then run <code>sudo usm-agent uninstall</code> on the box.</p>
+  <button class="danger">Remove {{ s.name }}</button>
+</form>
+{% endif %}
+<style>
+textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: 13px/1.4 ui-monospace, monospace; }
+fieldset { border: 0; padding: 0; margin: 0; }
+pre.cmd { white-space: pre-wrap; word-break: break-all; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+th { width: 180px; }
+.small-text { font-size: 12px; }
+</style>
+{% endblock %}

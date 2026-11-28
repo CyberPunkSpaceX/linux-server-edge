@@ -1,1 +1,46 @@
-# Linux Server Edge
+# Ubuntu Server Manager
+
+Out-of-band access to Ubuntu boxes, from one portal. Every box you manage phones
+home to a hub on the Docker Swarm over WireGuard, and Salt keeps its routes and
+firewall the way you set them in the portal. When a site's internet VPN, firewall
+or switch dies, the little Ubuntu box there is still on the line.
+
+## What it does
+
+- **One-command install.** Add a server, get `curl -fsSL https://<portal>/agent/install/<token> | sudo bash`.
+  The script updates the box, installs WireGuard, nftables and salt-minion, makes the box's own keys
+  (private keys never leave it), registers and brings the tunnel up.
+- **Install commands expire.** Each one works once, and only for the time you pick (15 minutes to 24 hours).
+  You can cancel it early. Only a hash is stored. A stolen copy can't enroll a rogue device.
+- **Per server, in the portal:**
+  - default route: the box's own gateway, through the master (hub NATs it), or through a pfSense the hub forwards to;
+  - static routes for public IPs that must always use the box's own gateway (remote-access tools, your office);
+  - firewall: open, or only the destinations you list (`10.20.0.0/16`, `8.8.8.8 udp 53`, `203.0.113.7 tcp 22,443`);
+  - site networks: LANs behind the box that admins can reach through the tunnel.
+- **Can't strand a box.** After every change the box checks it can still reach the hub; if not, it rolls itself back.
+- **Same sign-in as Switch Config Builder:** users, Super Admin / Admin / Configurator / Read-only, clients and the
+  "Which client?" picker, TOTP 2FA, API tokens, lockout.
+- **Clients are walled off.** Each client gets its own tunnel /24 and boxes can't talk to each other through the hub.
+
+## How it fits together
+
+| Service | Runs as | Job |
+|---|---|---|
+| `portal` | unprivileged, port 8089 | web UI, enrollment, writes the desired state |
+| `hub` | host network + NET_ADMIN | `wg0`, peers, routes, nftables, NAT |
+| `salt` | host network | Salt master; accepts only the keys the portal lists; pushes changes |
+| `backup` | root, bind mount | nightly DB + hub key to `/mnt/gluster/backups/ubuntu-server-manager` |
+
+The portal never touches the network; it writes `state.json`, pillar files and the minion list to the
+shared volume, and the hub and Salt containers apply them.
+
+Address plan: tunnel `10.250.0.0/16`, hub `10.250.0.1`, client N gets `10.250.N.0/24`.
+
+Install and deploy: see [INSTALL.md](INSTALL.md).
+
+## Develop
+
+```
+pip install -e '.[dev,web]'
+pytest -q
+```

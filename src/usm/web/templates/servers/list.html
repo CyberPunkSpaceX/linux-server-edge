@@ -1,0 +1,36 @@
+{% extends "auth/base.html" %}
+{% block title %}Servers · Ubuntu Server Manager{% endblock %}
+{% block content %}
+<h1>Servers <span class="muted" style="font-size:15px">{{ current_client.name }} · tunnel subnet <code>{{ subnet }}</code></span></h1>
+{% if can_edit %}
+<form class="panel" method="post" action="{{ url_for('servers.create') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Add a server</h2>
+  <p class="hint">You get a one-line install command for the box. It works once, and only until it expires, so a copy
+    left in a chat log can't enroll a rogue device later.</p>
+  <div class="inline"><input type="text" name="name" required maxlength="80" placeholder="oob-site-01" aria-label="Server name">
+    <select name="minutes" aria-label="Install command valid for">{% for m, label in token_choices.items() %}<option value="{{ m }}"{% if m == token_default %} selected{% endif %}>valid {{ label }}</option>{% endfor %}</select>
+    <button type="submit">Add server</button></div>
+</form>
+{% endif %}
+<section class="panel scroll">
+  {% if servers %}
+  <table>
+    <thead><tr><th>Server</th><th>State</th><th>Tunnel address</th><th>Default route</th><th>Firewall</th><th>Host</th></tr></thead>
+    {% for s in servers %}
+    <tr>
+      <td><a href="{{ url_for('servers.detail', sid=s.id) }}"><b>{{ s.name }}</b></a></td>
+      <td>{% if s.status == 'pending' %}<span class="badge">waiting for install</span>
+          {% elif s.online %}<span class="badge on">online</span>{% else %}<span class="badge off">offline</span>{% endif %}</td>
+      <td><code>{{ s.tunnel_ip or '-' }}</code></td>
+      <td>{{ s.default_route }}</td>
+      <td>{{ 'allow list' if s.egress_mode == 'allowlist' else 'open' }}</td>
+      <td class="muted">{{ s.hostname }}{% if s.os_release %}<div class="small-text">{{ s.os_release }}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No servers yet. The tunnels are quiet. Too quiet.</p>
+  {% endif %}
+</section>
+{% endblock %}
