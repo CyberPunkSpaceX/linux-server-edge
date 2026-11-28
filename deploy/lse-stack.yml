@@ -16,15 +16,15 @@ version: "3.8"
 x-pin: &pin
   placement:
     constraints:
-      - node.hostname == ${LSE_NODE:?set LSE_NODE to the node that runs the hub, e.g. CP-DOCKER-SWARM-01}
+      - node.hostname == ${LSE_NODE:?set LSE_NODE to the hub node hostname}
 
 services:
   portal:
     image: ghcr.io/cyberpunkspacex/linux-server-edge:${LSE_TAG:-latest}
     environment:
       LSE_PUBLIC_URL: ${LSE_PUBLIC_URL:-https://servers.cyberpunkx.ca}
-      LSE_WG_ENDPOINT: ${LSE_WG_ENDPOINT:-wg.cyberpunkx.ca:51820}
-      LSE_WG_PORT: ${LSE_WG_PORT:-51820}
+      LSE_WG_ENDPOINT: ${LSE_WG_ENDPOINT:-wg.cyberpunkx.ca:51821}
+      LSE_WG_PORT: ${LSE_WG_PORT:-51821}
       LSE_ADMIN_NETS: ${LSE_ADMIN_NETS:-10.40.45.0/24}
       LSE_SECURE_COOKIES: ${LSE_SECURE_COOKIES:-true}
       LSE_REQUIRE_2FA: ${LSE_REQUIRE_2FA:-false}
