@@ -5,7 +5,8 @@ updates on boxes, remove-server revokes peer + Salt key, per-server routes and f
 
 1. **PR 2: Console.** Done: web SSH and serial console (SSH + picocom on the box, so no ser2net listener),
    xterm.js terminal with port/baud picker, session audit log with output.
-2. **PR 3: Desktop.** Optional XFCE + xrdp + Firefox per box, RDP in the browser via guacd behind portal auth.
+2. **PR 3: Desktop.** Done: optional XFCE + xrdp + Firefox per box, RDP in the browser via guacd behind portal
+   auth, clipboard both ways, Ctrl-Alt-Del, full screen, sessions in the same audit log.
 3. **PR 4: Security.** Box hardening (SSH only over WireGuard, fail2ban, auditd); short-lived SSH
    certificates signed by the master; one-click kill switch (peer, keys, tokens, SSH certs); new boxes
    stay pending until an admin approves them.

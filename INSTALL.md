@@ -83,4 +83,9 @@ tar into the `lse_hub` volume, start the stack. Without the hub key every box ha
 - Docker sets the FORWARD policy to drop; the hub adds `DOCKER-USER` accept rules for `wg0`
   and does the real filtering in its own nftables table `inet lse_hub`.
 - Salt ports 4505/4506 are dropped from anywhere except `wg0` and loopback.
+- Remote desktop: turn it on from the server page. Salt installs XFCE, xrdp and Firefox (from
+  packages.mozilla.org, not the snap), about 1 GB, so the first time takes 5 to 15 minutes. xrdp listens
+  on the box's tunnel address only. If the box's firewall is in allow-list mode, add the Ubuntu mirrors and
+  `packages.mozilla.org` (tcp 80,443) first, or the install can't download anything.
+  The `guacd` service in the stack must be running; the portal says so if it isn't.
 - On a box: `sudo lse-agent status`, `sudo lse-net show`, `sudo lse-agent uninstall`.
