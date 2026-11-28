@@ -20,7 +20,7 @@ from flask import Flask, redirect, render_template, url_for
 from werkzeug.exceptions import HTTPException
 
 from .. import __version__
-from . import agent, auth, clients, console, desktop, servers
+from . import agent, auth, clients, console, desktop, devices, servers
 
 
 def create_app() -> Flask:
@@ -29,6 +29,7 @@ def create_app() -> Flask:
     auth.init_app(app)
     clients.init_app(app)
     servers.init_app(app)
+    devices.init_app(app)
     agent.init_app(app)
     console.init_app(app)
     desktop.init_app(app)
@@ -41,7 +42,7 @@ def create_app() -> Flask:
     def index():
         if (r := clients.start_redirect()) is not None:
             return r
-        return redirect(url_for("servers.list_page"))
+        return redirect(url_for("devices.map_page"))
 
     @app.get("/help")
     def help_page():

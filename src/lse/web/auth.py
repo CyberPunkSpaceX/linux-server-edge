@@ -315,9 +315,10 @@ def _init_db(folder: Path) -> None:
             )
             log.warning("No users yet: created '%s' with password '%s'. Sign in and change it now.",
                         DEFAULT_ADMIN, DEFAULT_ADMIN)
-        from . import clients, console, desktop, servers
+        from . import clients, console, desktop, devices, servers
         clients.migrate(conn, folder)
         servers.migrate(conn)
+        devices.migrate(conn)
         console.migrate(conn)
         desktop.migrate(conn)
         console.cleanup(conn)

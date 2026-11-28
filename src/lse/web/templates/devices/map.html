@@ -1,0 +1,212 @@
+{% extends "auth/base.html" %}
+{% block title %}Map · {{ client.name }} · Linux Server Edge{% endblock %}
+{% block content %}
+<style>
+main { max-width: 1200px; }
+#mwrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); min-height: 160px; }
+#mwrap svg { display: block; user-select: none; touch-action: none; }
+#mwrap .node { cursor: pointer; }
+#mwrap .node rect { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; }
+#mwrap .node.hub rect { fill: var(--accent); }
+#mwrap .node.hub .name, #mwrap .node.hub .sub, #mwrap .node.hub .kind { fill: var(--accent-text); }
+#mwrap .node.lse rect { stroke: var(--bad); }
+#mwrap .node.lse.up rect { stroke: var(--ok); }
+#mwrap .node.lse.pending rect { stroke: var(--muted); stroke-dasharray: 5 4; }
+#mwrap .node.sample rect { stroke-dasharray: 5 4; }
+#mwrap .node:hover rect, #mwrap .node:focus rect { stroke-width: 3; }
+#mwrap .node .name { fill: var(--text); font-weight: 700; }
+#mwrap .node .sub { fill: var(--muted); }
+#mwrap .node .kind { fill: var(--muted); font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+#mwrap .cable { stroke: var(--muted); stroke-width: 2; }
+#mwrap .cable.tunnel { stroke: var(--bad); stroke-dasharray: 6 4; }
+#mwrap .cable.tunnel.up { stroke: var(--ok); }
+#mwrap .port { fill: var(--accent); paint-order: stroke; stroke: var(--bg); stroke-width: 3; }
+.legend { font-size: 13px; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--muted); vertical-align: middle; margin-right: 4px; }
+.legend i.tun { border-top-style: dashed; border-color: var(--ok); }
+.legend i.box { width: 16px; height: 11px; border: 1.5px solid var(--accent); border-radius: 3px; }
+.legend i.box.hub { background: var(--accent); }
+.legend i.box.up { border-color: var(--ok); }
+.legend i.box.sample { border-style: dashed; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.grid2 .panel { margin: 0; }
+.status { font-size: 13px; margin-left: 8px; }
+.status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+.sample-note { border-color: var(--accent); }
+td a { color: var(--accent); }
+textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+</style>
+
+<h1>{{ client.name }} <span class="muted" style="font-size:15px">device map · tunnel subnet <code>{{ subnet }}</code></span></h1>
+{% if sample %}
+<p class="flash info sample-note"><b>Sample data.</b> This client and its devices are made up, to show what a map looks like.
+  The addresses are documentation ranges that route nowhere, so poke it as hard as you like. Delete it on
+  <a href="{{ url_for('clients.pick_page') }}">Clients</a> when you're done; it stays dead.</p>
+{% endif %}
+
+<div class="panel">
+  <h2>Map <span id="status" class="status"></span></h2>
+  <div id="mwrap" role="img" aria-label="Diagram of {{ client.name }}'s devices"></div>
+  <div class="legend">
+    <span><i class="box hub"></i>LSE hub</span>
+    <span><i class="box up"></i>LSE server (green online, red offline)</span>
+    <span><i class="box"></i>other device</span>
+    <span><i class="box sample"></i>sample device</span>
+    <span><i class="tun"></i>WireGuard tunnel</span>
+    <span><i></i>cable</span>
+    <span>Click a box to open it.{% if can_edit %} Drag it to move it; the layout is saved for everyone.{% endif %}</span>
+  </div>
+</div>
+
+{% if can_edit %}
+<div class="grid2" style="margin-bottom:18px">
+  <form class="panel" method="post" action="{{ url_for('devices.create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>Add a device</h2>
+    <p class="hint">A firewall, switch, access point or anything else at the site. It's a box on the drawing: the portal
+      never logs in to it. To manage a Linux box, <a href="{{ url_for('servers.list_page') }}">add it as a server</a> instead.</p>
+    <div class="field"><label for="d-name">Name</label><input id="d-name" type="text" name="name" required maxlength="80" placeholder="edge-fw01"></div>
+    <div class="field"><label for="d-kind">Kind</label><select id="d-kind" name="kind">
+      {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="d-addr">Address <span class="hint">(optional)</span></label><input id="d-addr" type="text" name="address" maxlength="80" placeholder="192.168.1.1"></div>
+    <div class="field"><label for="d-link">Cable to <span class="hint">(optional)</span></label><select id="d-link" name="link_to">
+      <option value="">no cable</option>
+      {% for n in nodes %}<option value="{{ n.key }}">{{ n.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="d-label">Cable label <span class="hint">(optional, like a port)</span></label><input id="d-label" type="text" name="label" maxlength="40" placeholder="port 3"></div>
+    <div class="field"><label for="d-notes">Notes <span class="hint">(no passwords: this isn't the vault)</span></label><textarea id="d-notes" name="notes" rows="2" maxlength="2000"></textarea></div>
+    <button type="submit">Add device</button>
+  </form>
+  <form class="panel" method="post" action="{{ url_for('devices.link_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>Add a cable</h2>
+    <p class="hint">Draw a line between two boxes. WireGuard tunnels from servers to the hub are drawn by themselves.</p>
+    <div class="field"><label for="l-a">From</label><select id="l-a" name="a" required>
+      {% for n in nodes %}<option value="{{ n.key }}">{{ n.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="l-b">To</label><select id="l-b" name="b" required>
+      {% for n in nodes %}<option value="{{ n.key }}"{% if loop.index == 2 %} selected{% endif %}>{{ n.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="l-label">Label <span class="hint">(optional)</span></label><input id="l-label" type="text" name="label" maxlength="40" placeholder="ge-0/0/1"></div>
+    <button type="submit"{% if nodes|length < 2 %} disabled{% endif %}>Add cable</button>
+  </form>
+</div>
+{% endif %}
+
+<section class="panel scroll">
+  <h2>Devices</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Address</th><th>State</th></tr></thead>
+    {% for n in nodes if n.key != 'hub' %}
+    <tr>
+      <td><a href="{{ n.url }}"><b>{{ n.name }}</b></a>{% if n.sample %} <span class="badge">sample</span>{% endif %}</td>
+      <td>{{ 'LSE server' if n.kind == 'lse' else n.kind_label }}</td>
+      <td><code>{{ n.sub or '-' }}</code></td>
+      <td>{% if n.kind == 'lse' %}{% if n.state == 'waiting for install' %}<span class="badge">waiting for install</span>
+          {% elif n.online %}<span class="badge on">online</span>{% else %}<span class="badge off">offline</span>{% endif %}
+          {% else %}<span class="muted">not monitored</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">Nothing here but the hub, humming to itself in the dark. Add a server or a device.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<script>
+const CSRF = {{ csrf_token|tojson }};
+const CAN_EDIT = {{ can_edit|tojson }};
+const DATA = {{ data|tojson }};
+{% raw %}
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
+function st(text, kind) { const e = $("status"); e.textContent = text; e.className = "status " + (kind || ""); }
+
+let pos = {};
+const W = 190, H = 120, BW = 160, BH = 50;
+
+function layout() {
+  // Levels from the hub along the tunnels and cables; boxes without any go in rows at the bottom.
+  const adj = {}; DATA.nodes.forEach(n => adj[n.key] = new Set());
+  DATA.links.forEach(l => { adj[l.a].add(l.b); adj[l.b].add(l.a); });
+  const keys = DATA.nodes.map(n => n.key);
+  const order = ["hub", ...keys.filter(k => k !== "hub").sort((x, y) => adj[y].size - adj[x].size)];
+  const level = {}, rows = {};
+  for (const start of order) {
+    if (start in level || (start !== "hub" && !adj[start].size)) continue;
+    level[start] = 0; const q = [start];
+    while (q.length) { const x = q.shift(); for (const y of adj[x]) if (!(y in level)) { level[y] = level[x] + 1; q.push(y); } }
+  }
+  keys.forEach(k => { if (k in level) (rows[level[k]] = rows[level[k]] || []).push(k); });
+  const alone = keys.filter(k => !(k in level));
+  let lv = Math.max(-1, ...Object.keys(rows).map(Number)) + 1;
+  for (let i = 0; i < alone.length; i += 6) rows[lv++] = alone.slice(i, i + 6);
+  const widest = Math.max(1, ...Object.values(rows).map(r => r.length));
+  const width = widest * W + 40;
+  const auto = {};
+  Object.entries(rows).forEach(([l, ids]) => ids.forEach((id, i) => {
+    auto[id] = {x: (width - ids.length * W) / 2 + i * W + W / 2, y: 50 + l * H};
+  }));
+  pos = {...auto, ...DATA.layout};
+}
+
+function draw() {
+  const wrap = $("mwrap");
+  const xs = Object.values(pos).map(p => p.x), ys = Object.values(pos).map(p => p.y);
+  const width = Math.max(600, Math.max(...xs) + BW), height = Math.max(160, Math.max(...ys) + BH + 30);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-family="system-ui, sans-serif" font-size="11">`;
+  for (const l of DATA.links) {
+    const a = pos[l.a], b = pos[l.b]; if (!a || !b) continue;
+    const cls = l.tunnel ? `cable tunnel${l.online ? " up" : ""}` : "cable";
+    s += `<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"><title>${esc(l.label || "cable")}</title></line>`;
+    if (l.label && !l.tunnel) {
+      const p = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+      s += `<text class="port" x="${p.x}" y="${p.y + 4}" text-anchor="middle">${esc(l.label.slice(0, 24))}</text>`;
+    }
+  }
+  for (const n of DATA.nodes) {
+    const p = pos[n.key];
+    const cls = ["node", n.kind === "hub" ? "hub" : "", n.kind === "lse" ? "lse" : "", n.online && n.kind === "lse" ? "up" : "",
+                 n.state === "waiting for install" ? "pending" : "", n.sample ? "sample" : ""].filter(Boolean).join(" ");
+    const kind = n.kind === "hub" ? "hub" : n.kind === "lse" ? "LSE server" : (n.kind_label || n.kind);
+    s += `<g class="${cls}" data-key="${esc(n.key)}" tabindex="0" role="link" aria-label="Open ${esc(n.name)}">` +
+         `<title>${esc(n.name)}${n.state ? "\n" + esc(n.state) : ""}${n.sample ? "\nsample data" : ""}</title>` +
+         `<rect x="${p.x - BW / 2}" y="${p.y - BH / 2}" width="${BW}" height="${BH}" rx="8"/>` +
+         `<text class="kind" x="${p.x}" y="${p.y - 11}" text-anchor="middle">${esc(kind)}${n.sample ? " · sample" : ""}</text>` +
+         `<text class="name" x="${p.x}" y="${p.y + 3}" text-anchor="middle">${esc(n.name.slice(0, 24))}</text>` +
+         `<text class="sub" x="${p.x}" y="${p.y + 17}" text-anchor="middle">${esc((n.sub || "").slice(0, 28))}</text></g>`;
+  }
+  wrap.innerHTML = s + "</svg>";
+}
+
+function open(key) { const n = DATA.nodes.find(x => x.key === key); if (n && n.url) location.href = n.url; }
+
+let drag = null;
+$("mwrap").addEventListener("pointerdown", ev => {
+  const g = ev.target.closest(".node"); if (!g) return;
+  drag = {key: g.dataset.key, x: ev.clientX, y: ev.clientY, start: {...pos[g.dataset.key]}, moved: false};
+  if (CAN_EDIT) $("mwrap").setPointerCapture(ev.pointerId);
+});
+$("mwrap").addEventListener("pointermove", ev => {
+  if (!drag || !CAN_EDIT) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true;
+  pos[drag.key] = {x: Math.max(BW / 2 + 4, drag.start.x + dx), y: Math.max(BH / 2 + 4, drag.start.y + dy)};
+  draw();
+});
+$("mwrap").addEventListener("pointerup", async () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) { open(d.key); return; }
+  try {
+    const r = await fetch("/map/layout", {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": CSRF},
+                                          body: JSON.stringify({pos})});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Saving the layout failed");
+    st("Layout saved.", "ok");
+  } catch (e) { st(e.message, "bad"); }
+});
+$("mwrap").addEventListener("keydown", ev => {
+  const g = ev.target.closest(".node"); if (g && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(g.dataset.key); }
+});
+
+layout(); draw();
+{% endraw %}
+</script>
+{% endblock %}

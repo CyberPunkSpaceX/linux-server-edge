@@ -208,8 +208,6 @@ def public_url() -> str:
 
 @bp.get("/servers")
 def list_page():
-    if (r := clients.start_redirect()) is not None:
-        return r
     c = clients.need("viewer")
     rows = [dict(r) for r in auth.db().execute(
         "SELECT * FROM servers WHERE client_id = ? AND status != 'revoked' ORDER BY name COLLATE NOCASE", (c["id"],))]

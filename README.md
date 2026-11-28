@@ -26,6 +26,9 @@ or switch dies, the little Ubuntu box there is still on the line.
 - **Can't strand a box.** After every change the box checks it can still reach the hub; if not, it rolls itself back.
 - **Same sign-in as Switch Config Builder:** users, Super Admin / Admin / Configurator / Read-only, clients and the
   "Which client?" picker, TOTP 2FA, API tokens, lockout.
+- **Clients page and device map:** after sign-in you pick or create a client, which opens its map: the hub, the
+  client's servers on their tunnels (green when online), plus firewalls, switches and other devices you add by hand,
+  with cables. Drag to lay it out, like Switch Config Builder's Global map. A sample client shows the idea.
 - **Clients are walled off.** Each client gets its own tunnel /24 and boxes can't talk to each other through the hub.
 
 ## How it fits together
