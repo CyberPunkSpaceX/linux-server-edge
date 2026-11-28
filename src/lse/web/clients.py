@@ -8,8 +8,9 @@ The roles and the picker work like Switch Config Builder:
   servers).
 * ``users.all_clients`` gives a user that role in every client, also new ones.
 
-After sign-in a user with more than one client picks one ("Which client?"),
-and can switch at any time in the top bar.
+After sign-in every user lands on the Clients page: pick a client (or, as a
+Super Admin, create one), which opens that client's device map. The top bar
+switches client at any time.
 
 Every client gets a network index N (1..254) and with it the tunnel subnet
 10.250.N.0/24 (see lse.netcfg).
@@ -77,18 +78,19 @@ def my_clients() -> list[dict]:
     if user is None:
         return []
     if _is_server_admin(user):
-        rows = auth.db().execute("SELECT id, name, net_index, 'admin' AS role FROM clients ORDER BY name COLLATE NOCASE")
+        rows = auth.db().execute("SELECT id, name, net_index, sample, 'admin' AS role FROM clients ORDER BY name COLLATE NOCASE")
         g.my_clients = [dict(r) for r in rows]
         return g.my_clients
     everywhere = user["all_clients"] if user["all_clients"] in RANK else None
     rows = auth.db().execute(
-        "SELECT c.id, c.name, c.net_index, m.role FROM clients c LEFT JOIN client_members m ON m.client_id = c.id "
+        "SELECT c.id, c.name, c.net_index, c.sample, m.role FROM clients c LEFT JOIN client_members m ON m.client_id = c.id "
         "AND m.user_id = ? WHERE m.user_id IS NOT NULL OR ? ORDER BY c.name COLLATE NOCASE",
         (user["id"], everywhere is not None))
     out = []
     for r in rows:
         roles = [x for x in (r["role"], everywhere) if x in RANK]
-        out.append({"id": r["id"], "name": r["name"], "net_index": r["net_index"], "role": max(roles, key=RANK.get)})
+        out.append({"id": r["id"], "name": r["name"], "net_index": r["net_index"], "sample": r["sample"],
+                    "role": max(roles, key=RANK.get)})
     g.my_clients = out
     return g.my_clients
 
@@ -125,6 +127,10 @@ def need(role: str) -> dict:
     return c
 
 
+def is_sample(cid: int) -> bool:
+    return any(c["id"] == cid and c.get("sample") for c in my_clients())
+
+
 def can_see_secrets(c: dict | None = None) -> bool:
     return has("editor", c)
 
@@ -140,7 +146,7 @@ def select():
         abort(403)
     session["client_id"] = cid
     session["client_chosen"] = True
-    return redirect(auth._safe_next(request.form.get("next") or url_for("servers.list_page")))
+    return redirect(auth._safe_next(request.form.get("next") or url_for("devices.map_page")))
 
 
 @bp.get("/clients/pick")
@@ -148,12 +154,18 @@ def pick_page():
     """After sign-in: pick the client to work on."""
     want = request.args.get("next") or ""
     next_url = want if want.startswith("/") and not want.startswith("//") and "\\" not in want else ""
-    return render_template("pick_client.html", next_url=next_url, server_admin=_is_server_admin())
+    db = auth.db()
+    servers = {r[0]: r[1] for r in db.execute(
+        "SELECT client_id, COUNT(*) FROM servers WHERE status != 'revoked' GROUP BY client_id")}
+    devices = {r[0]: r[1] for r in db.execute("SELECT client_id, COUNT(*) FROM devices GROUP BY client_id")}
+    counts = {c["id"]: {"servers": servers.get(c["id"], 0), "devices": devices.get(c["id"], 0)} for c in my_clients()}
+    return render_template("pick_client.html", next_url=next_url, server_admin=_is_server_admin(), counts=counts,
+                           can_manage=_is_server_admin() or any(c["role"] == "admin" for c in my_clients()))
 
 
 def start_redirect():
-    """Send a user with several clients to "Which client?" once per sign-in."""
-    if len(my_clients()) > 1 and not session.get("client_chosen"):
+    """Send everyone to the Clients page once per sign-in (it is cleared on every sign-in)."""
+    if not session.get("client_chosen") and (my_clients() or _is_server_admin()):
         return redirect(url_for("clients.pick_page"))
     return None
 
@@ -193,7 +205,7 @@ def clients_create():
     if cid and request.form.get("from") == "pick":
         session["client_id"] = cid
         session["client_chosen"] = True
-        return redirect(url_for("servers.list_page"))
+        return redirect(url_for("devices.map_page"))
     return redirect(url_for("clients.pick_page" if request.form.get("from") == "pick" else "clients.clients_page"))
 
 
@@ -221,6 +233,8 @@ def client_update(cid: int):
         else:
             auth.db().execute("DELETE FROM servers WHERE client_id = ?", (cid,))
             auth.db().execute("DELETE FROM client_members WHERE client_id = ?", (cid,))
+            from . import devices
+            devices.forget_client(auth.db(), cid)
             auth.db().execute("DELETE FROM clients WHERE id = ?", (cid,))
             log.warning("audit: %r deleted client %r", auth.current_user()["username"], row["name"])
             flash(f"Client {row['name']} deleted.", "ok")

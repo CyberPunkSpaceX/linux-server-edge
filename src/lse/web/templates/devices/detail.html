@@ -1,0 +1,53 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ d.name }} · Linux Server Edge{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('devices.map_page') }}">&larr; Map</a></p>
+<h1>{{ d.name }} <span class="muted" style="font-size:15px">{{ kinds.get(d.kind, 'Other') }}</span>
+  {% if d.sample %}<span class="badge">sample data</span>{% endif %}</h1>
+
+<form class="panel" method="post" action="{{ url_for('devices.update', did=d.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Device</h2>
+  <div class="field"><label for="d-name">Name</label><input id="d-name" type="text" name="name" value="{{ d.name }}" required maxlength="80"{% if not can_edit %} disabled{% endif %}></div>
+  <div class="field"><label for="d-kind">Kind</label><select id="d-kind" name="kind"{% if not can_edit %} disabled{% endif %}>
+    {% for k, label in kinds.items() %}<option value="{{ k }}"{% if k == d.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-addr">Address</label><input id="d-addr" type="text" name="address" value="{{ d.address }}" maxlength="80"{% if not can_edit %} disabled{% endif %}></div>
+  <div class="field"><label for="d-notes">Notes</label><textarea id="d-notes" name="notes" rows="3" maxlength="2000" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit"{% if not can_edit %} disabled{% endif %}>{{ d.notes }}</textarea></div>
+  <p class="hint">Added {{ d.created_at }}.</p>
+  {% if can_edit %}<button type="submit">Save</button>{% endif %}
+</form>
+
+<section class="panel">
+  <h2>Cables</h2>
+  {% if links %}
+  <table>
+    {% for l in links %}
+    <tr><td>to <b>{{ l.other }}</b></td><td class="muted">{{ l.label }}</td>
+      <td>{% if can_edit %}<form method="post" action="{{ url_for('devices.link_delete', lid=l.id) }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="{{ request.path }}">
+        <button class="small danger" type="submit">Remove</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No cables. A lonely box.</p>{% endif %}
+  {% if can_edit and others %}
+  <form class="inline" method="post" action="{{ url_for('devices.link_create') }}" style="margin-top:10px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="a" value="d:{{ d.id }}">
+    <input type="hidden" name="back" value="{{ request.path }}">
+    <select name="b" aria-label="Cable to">{% for k, n in others %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+    <input type="text" name="label" maxlength="40" placeholder="label" aria-label="Cable label">
+    <button class="small" type="submit">Add cable</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if can_edit %}
+<form class="panel" method="post" action="{{ url_for('devices.delete', did=d.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Remove</h2>
+  <p class="hint">Takes it and its cables off the map. Nothing happens to the real device.</p>
+  <button class="danger" type="submit" onclick="return confirm('Remove {{ d.name }} from the map?')">Remove device</button>
+</form>
+{% endif %}
+{% endblock %}

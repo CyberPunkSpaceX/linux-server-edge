@@ -2,12 +2,14 @@
 {% if current_user %}
 <nav class="fw-nav">
   <a class="brand" href="{{ url_for('index') }}"><img class="logo" src="{{ url_for('static', filename='logo.png') }}" alt="CPSX">Linux Server Edge</a>
-  {% if current_client %}<a href="{{ url_for('servers.list_page') }}"{% if request.blueprint == 'servers' %} aria-current="page"{% endif %}>Servers</a>{% endif %}
+  <a href="{{ url_for('clients.pick_page') }}"{% if request.endpoint in ('clients.pick_page', 'clients.clients_page') %} aria-current="page"{% endif %}>Clients</a>
+  {% if current_client %}<a href="{{ url_for('devices.map_page') }}"{% if request.blueprint == 'devices' %} aria-current="page"{% endif %}>Map</a>
+  <a href="{{ url_for('servers.list_page') }}"{% if request.blueprint == 'servers' %} aria-current="page"{% endif %}>Servers</a>{% endif %}
   <a href="{{ url_for('help_page') }}">Help</a>
   {% if my_clients %}
   <form class="client-pick" method="post" action="{{ url_for('clients.select') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="next" value="{{ request.path if request.endpoint != 'clients.pick_page' else url_for('servers.list_page') }}">
+    <input type="hidden" name="next" value="{{ request.path if request.endpoint == 'servers.list_page' else url_for('devices.map_page') }}">
     <label for="client-pick">Client</label>
     <select id="client-pick" name="client_id" onchange="this.form.submit()">
       {% for c in my_clients %}<option value="{{ c.id }}"{% if current_client and c.id == current_client.id %} selected{% endif %}>{{ c.name }}{% if current_user['role'] != 'admin' %} ({{ c.role|role_label }}){% endif %}</option>{% endfor %}
@@ -15,7 +17,6 @@
     <noscript><button class="link" type="submit">Switch</button></noscript>
   </form>
   {% endif %}
-  {% if current_user['role'] == 'admin' or (my_clients and my_clients|selectattr('role', 'equalto', 'admin')|list) %}<a href="{{ url_for('clients.clients_page') }}">Clients</a>{% endif %}
   {% if current_user['role'] == 'admin' %}<a href="{{ url_for('auth.users') }}">Users</a><a href="{{ url_for('servers.hub_page') }}">Hub</a>{% endif %}
   {% include "_theme_toggle.html" %}
   <a href="{{ url_for('auth.account') }}">My account</a>
