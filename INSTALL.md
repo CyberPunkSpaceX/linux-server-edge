@@ -12,6 +12,15 @@ cat /proc/sys/net/ipv4/ip_forward                 # must print 1 (Docker normall
 sudo mkdir -p /mnt/gluster/backups/linux-server-edge
 ```
 
+If the node runs UFW (SWARM-01 does), open the host-network ports. Docker's published ports skip UFW,
+but LSE runs on the host network, so without these NPM gets a 504 and boxes can't reach WireGuard:
+
+```
+sudo ufw allow from 10.40.45.201 to any port 8089 proto tcp comment 'LSE portal via NPM'
+sudo ufw allow from 10.40.45.202 to any port 8089 proto tcp comment 'LSE portal via NPM'
+sudo ufw allow 51821/udp comment 'LSE WireGuard hub'
+```
+
 ## 2. FortiGate: let boxes reach the hub
 
 1. Sign in to the FortiGate (https://10.40.45.1:444).
