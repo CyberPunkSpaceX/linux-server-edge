@@ -1,0 +1,15 @@
+# Managed by Linux Server Edge (Salt).
+[Unit]
+Description=Linux Server Edge routes and firewall
+After=network-online.target wg-quick@lse0.service
+Wants=network-online.target
+Requires=wg-quick@lse0.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# At boot the hub may be unreachable for a while: apply the last good settings without the check.
+ExecStart=/usr/local/sbin/lse-net apply --boot
+
+[Install]
+WantedBy=multi-user.target

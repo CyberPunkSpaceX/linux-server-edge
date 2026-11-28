@@ -15,4 +15,4 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e '.[dev,web]'
       - run: pytest -q
-      - run: bash -n src/usm/agent/install.sh
+      - run: bash -n src/lse/agent/install.sh

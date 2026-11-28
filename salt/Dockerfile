@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Salt master for Ubuntu Server Manager. Host network (it must listen on the
+# Salt master for Linux Server Edge. Host network (it must listen on the
 # tunnel address); the hub's nftables rules keep 4505/4506 tunnel-only.
 FROM debian:bookworm-slim
 ARG SALT_VERSION=3007
@@ -12,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
  && printf 'Package: salt-*\nPin: version %s.*\nPin-Priority: 1001\n' "$SALT_VERSION" > /etc/apt/preferences.d/salt-pin-1001 \
  && apt-get update && apt-get install -y --no-install-recommends salt-master \
  && rm -rf /var/lib/apt/lists/*
-LABEL org.opencontainers.image.source="https://github.com/CyberPunkSpaceX/ubuntu-server-manager" \
-      org.opencontainers.image.description="Ubuntu Server Manager: Salt master"
+LABEL org.opencontainers.image.source="https://github.com/CyberPunkSpaceX/linux-server-edge" \
+      org.opencontainers.image.description="Linux Server Edge: Salt master"
 COPY master.d/ /etc/salt/master.d/
 COPY states/ /srv/salt/
 COPY saltloop.py /usr/local/bin/saltloop.py

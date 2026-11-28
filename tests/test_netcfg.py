@@ -1,6 +1,6 @@
 import pytest
 
-from usm import netcfg
+from lse import netcfg
 
 from conftest import wg_pub
 
@@ -70,6 +70,6 @@ def test_hub_state_and_pillar():
     assert state["address"] == "10.250.0.1/16" and state["version"]
     # pfSense without an address falls back to the local gateway
     assert netcfg.hub_state([_server(default_route="pfsense")], 51820, [])["peers"][0]["default_route"] == "local"
-    p = netcfg.pillar(_server(), "wg.example.com:51820")["usm"]
+    p = netcfg.pillar(_server(), "wg.example.com:51820")["lse"]
     assert p["tunnel"]["endpoint_host"] == "wg.example.com" and p["tunnel"]["endpoint_port"] == 51820
     assert p["site_networks"] == ["192.168.10.0/24"]

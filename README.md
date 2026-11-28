@@ -1,4 +1,4 @@
-# Ubuntu Server Manager
+# Linux Server Edge
 
 Out-of-band access to Ubuntu boxes, from one portal. Every box you manage phones
 home to a hub on the Docker Swarm over WireGuard, and Salt keeps its routes and
@@ -29,7 +29,7 @@ or switch dies, the little Ubuntu box there is still on the line.
 | `portal` | unprivileged, port 8089 | web UI, enrollment, writes the desired state |
 | `hub` | host network + NET_ADMIN | `wg0`, peers, routes, nftables, NAT |
 | `salt` | host network | Salt master; accepts only the keys the portal lists; pushes changes |
-| `backup` | root, bind mount | nightly DB + hub key to `/mnt/gluster/backups/ubuntu-server-manager` |
+| `backup` | root, bind mount | nightly DB + hub key to `/mnt/gluster/backups/linux-server-edge` |
 
 The portal never touches the network; it writes `state.json`, pillar files and the minion list to the
 shared volume, and the hub and Salt containers apply them.

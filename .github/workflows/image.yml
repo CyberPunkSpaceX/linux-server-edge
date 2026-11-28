@@ -13,9 +13,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - name: ubuntu-server-manager
+          - name: linux-server-edge
             context: .
-          - name: ubuntu-server-manager-salt
+          - name: linux-server-edge-salt
             context: salt
     steps:
       - uses: actions/checkout@v4

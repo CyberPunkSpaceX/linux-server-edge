@@ -1,4 +1,4 @@
-# Installing Ubuntu Server Manager
+# Installing Linux Server Edge
 
 The homelab version: Swarm managers CP-DOCKER-SWARM-01/02/03, hub pinned to
 **CP-DOCKER-SWARM-01 (10.40.45.200)**. Swap the names for your own if they differ.
@@ -9,17 +9,17 @@ The homelab version: Swarm managers CP-DOCKER-SWARM-01/02/03, hub pinned to
 docker version --format '{{.Server.Version}}'     # must be 20.10 or newer (cap_add in stacks)
 sudo modprobe wireguard && echo wireguard | sudo tee /etc/modules-load.d/wireguard.conf
 cat /proc/sys/net/ipv4/ip_forward                 # must print 1 (Docker normally sets it)
-sudo mkdir -p /mnt/gluster/backups/ubuntu-server-manager
+sudo mkdir -p /mnt/gluster/backups/linux-server-edge
 ```
 
 ## 2. FortiGate: let boxes reach the hub
 
 1. Sign in to the FortiGate (https://10.40.45.1:444).
 2. **Policy & Objects > Virtual IPs > Create New > Virtual IP.**
-   - Name `usm-wireguard`, Interface: your WAN, External IP `0.0.0.0`, Mapped IP `10.40.45.200`.
+   - Name `lse-wireguard`, Interface: your WAN, External IP `0.0.0.0`, Mapped IP `10.40.45.200`.
    - Turn on **Port Forwarding**, Protocol **UDP**, External port `51820`, Map to port `51820`. **OK.**
 3. **Policy & Objects > Firewall Policy > Create New**: Incoming WAN, Outgoing your LAN, Source `all`,
-   Destination `usm-wireguard`, Service `ALL_UDP` (or a custom UDP/51820 service), Action **ACCEPT**, NAT **off**. **OK.**
+   Destination `lse-wireguard`, Service `ALL_UDP` (or a custom UDP/51820 service), Action **ACCEPT**, NAT **off**. **OK.**
 4. DNS: add an A record `wg.cyberpunkx.ca` pointing at your public IP.
 
 Optional, to reach boxes and site networks straight from the LAN (the hub NATs admin traffic,
@@ -30,7 +30,7 @@ Gateway `10.40.45.200`, Interface your LAN.
 
 - *pfSense in the homelab*: give the server the pfSense's LAN address in the portal, and on the
   pfSense add a static route `10.250.0.0/16` via `10.40.45.200` so replies find their way back.
-- *pfSense at the site*: the box gets its own WireGuard tunnel (`usm1`) straight to that pfSense.
+- *pfSense at the site*: the box gets its own WireGuard tunnel (`lse1`) straight to that pfSense.
   On the pfSense: **VPN > WireGuard > Tunnels > Add Tunnel** (listen port, e.g. 51821), then
   **Peers > Add Peer** with the server's public key from the portal and Allowed IPs = the box's
   tunnel address as a /32. Assign the tunnel as an interface, allow it in the firewall, add an
@@ -39,19 +39,19 @@ Gateway `10.40.45.200`, Interface your LAN.
 
 ## 3. Deploy the stack
 
-Portainer: **Stacks > Add stack**, name `usm`, paste `deploy/usm-stack.yml`, and add these
+Portainer: **Stacks > Add stack**, name `lse`, paste `deploy/lse-stack.yml`, and add these
 environment variables:
 
 | Name | Value |
 |---|---|
-| `USM_NODE` | `CP-DOCKER-SWARM-01` |
-| `USM_PUBLIC_URL` | `https://servers.cyberpunkx.ca` |
-| `USM_WG_ENDPOINT` | `wg.cyberpunkx.ca:51820` |
+| `LSE_NODE` | `CP-DOCKER-SWARM-01` |
+| `LSE_PUBLIC_URL` | `https://servers.cyberpunkx.ca` |
+| `LSE_WG_ENDPOINT` | `wg.cyberpunkx.ca:51820` |
 
 Or on SWARM-01:
 
 ```
-USM_NODE=CP-DOCKER-SWARM-01 docker stack deploy -c deploy/usm-stack.yml --with-registry-auth usm
+LSE_NODE=CP-DOCKER-SWARM-01 docker stack deploy -c deploy/lse-stack.yml --with-registry-auth lse
 ```
 
 ## 4. First sign-in
@@ -72,14 +72,14 @@ copy the command > paste it on the box. Done when it says *Welcome to the hive*.
 
 ## Backups and restore
 
-The `backup` service writes `usm-<date>.db` and `hub-<date>.tar` to
-`/mnt/gluster/backups/ubuntu-server-manager` at 02:30 (container `TZ`, default UTC), keeping 14.
-Restore: stop the stack, copy the `.db` into the `usm_data` volume as `usm.db`, untar the hub
-tar into the `usm_hub` volume, start the stack. Without the hub key every box has to re-enroll.
+The `backup` service writes `lse-<date>.db` and `hub-<date>.tar` to
+`/mnt/gluster/backups/linux-server-edge` at 02:30 (container `TZ`, default UTC), keeping 14.
+Restore: stop the stack, copy the `.db` into the `lse_data` volume as `lse.db`, untar the hub
+tar into the `lse_hub` volume, start the stack. Without the hub key every box has to re-enroll.
 
 ## Good to know
 
 - Docker sets the FORWARD policy to drop; the hub adds `DOCKER-USER` accept rules for `wg0`
-  and does the real filtering in its own nftables table `inet usm_hub`.
+  and does the real filtering in its own nftables table `inet lse_hub`.
 - Salt ports 4505/4506 are dropped from anywhere except `wg0` and loopback.
-- On a box: `sudo usm-agent status`, `sudo usm-net show`, `sudo usm-agent uninstall`.
+- On a box: `sudo lse-agent status`, `sudo lse-net show`, `sudo lse-agent uninstall`.

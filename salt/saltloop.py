@@ -3,9 +3,9 @@
 
 * Starts ``salt-master`` and exits if it dies (Swarm restarts the container).
 * Accepts exactly the minion keys the portal lists in ``<data>/salt/minions.json``
-  (one per enrolled server, id ``usm-<server id>``) and removes any others,
+  (one per enrolled server, id ``lse-<server id>``) and removes any others,
   so there is no open auto-accept for strangers.
-* When a server's settings change (its pillar hash), pushes ``state.apply usm``
+* When a server's settings change (its pillar hash), pushes ``state.apply lse``
   to that box right away. The boxes also run a highstate at start and every
   30 minutes, so an offline box catches up later.
 """
@@ -20,9 +20,9 @@ import sys
 import time
 from pathlib import Path
 
-DATA = Path(os.environ.get("USM_DATA_DIR", "/usm"))
+DATA = Path(os.environ.get("LSE_DATA_DIR", "/lse"))
 PKI = Path("/etc/salt/pki/master")
-ID_RE = re.compile(r"^usm-\d+$")
+ID_RE = re.compile(r"^lse-\d+$")
 KEY_DIRS = ("minions", "minions_pre", "minions_rejected", "minions_denied")
 
 
@@ -64,7 +64,7 @@ def sync_keys(minions: dict) -> list[str]:
 
 def push(ids: list[str]) -> None:
     if ids:
-        subprocess.run(["salt", "--async", "-L", ",".join(ids), "state.apply", "usm"], capture_output=True)
+        subprocess.run(["salt", "--async", "-L", ",".join(ids), "state.apply", "lse"], capture_output=True)
         log(f"pushed state to {', '.join(ids)}")
 
 

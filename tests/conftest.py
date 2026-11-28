@@ -7,12 +7,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, tmp_path):
-    monkeypatch.setenv("USM_REQUIRE_2FA_ADMINS", "false")
-    monkeypatch.setenv("USM_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("USM_HUB_DIR", str(tmp_path / "hub"))
-    monkeypatch.setenv("USM_WG_ENDPOINT", "wg.example.com:51820")
-    monkeypatch.setenv("USM_PUBLIC_URL", "https://servers.example.com")
-    for name in ("USM_TUNNEL_NET", "USM_ADMIN_NETS", "USM_USERNAME", "USM_PASSWORD"):
+    monkeypatch.setenv("LSE_REQUIRE_2FA_ADMINS", "false")
+    monkeypatch.setenv("LSE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("LSE_HUB_DIR", str(tmp_path / "hub"))
+    monkeypatch.setenv("LSE_WG_ENDPOINT", "wg.example.com:51820")
+    monkeypatch.setenv("LSE_PUBLIC_URL", "https://servers.example.com")
+    for name in ("LSE_TUNNEL_NET", "LSE_ADMIN_NETS", "LSE_USERNAME", "LSE_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -33,7 +33,7 @@ def hub_ready(tmp_path):
 
 @pytest.fixture
 def app():
-    from usm.web import create_app
+    from lse.web import create_app
     app = create_app()
     app.config.update(TESTING=True)
     return app
@@ -49,7 +49,7 @@ def login(client, username="admin", password="admin"):
 @pytest.fixture
 def admin(app):
     """Signed-in Super Admin with a real password (the first admin/admin must change it)."""
-    from usm.web import auth
+    from lse.web import auth
     with app.app_context():
         auth.db().execute("UPDATE users SET password_hash = ?, must_change = 0 WHERE username = 'admin'",
                           (auth._hash("correct-horse-battery"),))

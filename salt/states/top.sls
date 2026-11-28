@@ -1,4 +1,4 @@
-# Every box the portal enrolls is called usm-<server id>.
+# Every box the portal enrolls is called lse-<server id>.
 base:
-  'usm-*':
-    - usm
+  'lse-*':
+    - lse

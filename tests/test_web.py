@@ -54,7 +54,7 @@ def test_enroll_flow(admin, app, hub_ready, tmp_path):
     script = anon.get(f"/agent/install/{token}")
     assert script.status_code == 200 and script.mimetype == "text/x-shellscript"
     text = script.data.decode()
-    assert "MINION_ID=usm-1" in text and "HUB_IP=10.250.0.1" in text and f"TOKEN={token}" in text
+    assert "MINION_ID=lse-1" in text and "HUB_IP=10.250.0.1" in text and f"TOKEN={token}" in text
     assert "__" not in text.split("set -euo pipefail", 1)[1].split("say()", 1)[0]
 
     r = anon.post("/agent/register", json={"token": token, "hostname": "box1", "os_release": "Ubuntu 24.04",
@@ -62,7 +62,7 @@ def test_enroll_flow(admin, app, hub_ready, tmp_path):
     assert r.status_code == 200, r.data
     cfg = r.get_json()
     assert cfg["tunnel_ip"] == "10.250.1.1" and cfg["hub_pubkey"] == wg_pub(99)
-    assert cfg["endpoint"] == "wg.example.com:51820" and cfg["minion_id"] == "usm-1"
+    assert cfg["endpoint"] == "wg.example.com:51820" and cfg["minion_id"] == "lse-1"
 
     # token works once
     again = anon.post("/agent/register", json={"token": token, "wg_pubkey": wg_pub(2), "salt_pubkey": SALT_PUB})
@@ -72,13 +72,13 @@ def test_enroll_flow(admin, app, hub_ready, tmp_path):
     state = data_json(tmp_path, "hub", "state.json")
     assert [p["tunnel_ip"] for p in state["peers"]] == ["10.250.1.1"]
     minions = data_json(tmp_path, "salt", "minions.json")["minions"]
-    assert minions["usm-1"]["pub"] == SALT_PUB
-    assert data_json(tmp_path, "salt", "pillar", "top.sls") == {"base": {"usm-1": ["usm-1"]}}
+    assert minions["lse-1"]["pub"] == SALT_PUB
+    assert data_json(tmp_path, "salt", "pillar", "top.sls") == {"base": {"lse-1": ["lse-1"]}}
 
     # check-in with the box's own secret
-    ok = anon.post("/agent/checkin", json={}, headers={"X-USM-Server": str(sid), "X-USM-Secret": cfg["agent_secret"]})
+    ok = anon.post("/agent/checkin", json={}, headers={"X-LSE-Server": str(sid), "X-LSE-Secret": cfg["agent_secret"]})
     assert ok.status_code == 200
-    bad = anon.post("/agent/checkin", json={}, headers={"X-USM-Server": str(sid), "X-USM-Secret": "guess"})
+    bad = anon.post("/agent/checkin", json={}, headers={"X-LSE-Server": str(sid), "X-LSE-Secret": "guess"})
     assert bad.status_code == 403
 
 
@@ -102,7 +102,7 @@ def test_settings_publish(admin, app, hub_ready, tmp_path):
         "egress_rules": "10.20.0.0/16\n198.51.100.7 tcp 22,443", "site_networks": "192.168.10.0/24",
         "public_routes": "8.8.4.4/32 # office", "pfsense_ip": ""})
     assert r.status_code == 302
-    pillar = data_json(tmp_path, "salt", "pillar", f"usm-{sid}.sls")["usm"]
+    pillar = data_json(tmp_path, "salt", "pillar", f"lse-{sid}.sls")["lse"]
     assert pillar["default_route"] == "master" and pillar["public_routes"] == ["8.8.4.4/32"]
     assert pillar["egress"]["rules"][1] == {"cidr": "198.51.100.7/32", "proto": "tcp", "ports": "22,443"}
     peer = data_json(tmp_path, "hub", "state.json")["peers"][0]
@@ -136,11 +136,11 @@ def test_remove_server_revokes(admin, app, hub_ready, tmp_path):
     admin.post(f"/servers/{sid}/delete", data={"csrf_token": admin.csrf})
     assert data_json(tmp_path, "hub", "state.json")["peers"] == []
     assert data_json(tmp_path, "salt", "minions.json")["minions"] == {}
-    assert not (tmp_path / "data" / "salt" / "pillar" / f"usm-{sid}.sls").exists()
+    assert not (tmp_path / "data" / "salt" / "pillar" / f"lse-{sid}.sls").exists()
 
 
 def test_viewer_cannot_add_or_see_other_clients(admin, app, hub_ready):
-    from usm.web import auth
+    from lse.web import auth
     admin.post("/clients", data={"name": "Acme", "csrf_token": admin.csrf})
     admin.post("/users", data={"csrf_token": admin.csrf, "username": "viewer1", "password": "long-enough-pw",
                                "level": "viewer", "scope": "some", "clients": "2"})
@@ -177,7 +177,7 @@ def test_token_expiry_and_cancel(admin, app, hub_ready):
     anon = app.test_client()
     assert anon.get(f"/agent/install/{token}").status_code == 200
     later = _time.time() + 16 * 60
-    with mock.patch("usm.web.agent.time.time", return_value=later):
+    with mock.patch("lse.web.agent.time.time", return_value=later):
         assert anon.get(f"/agent/install/{token}").status_code == 404
     # a fresh one, then cancel it
     admin.post(f"/servers/{sid}/token", data={"minutes": "60", "csrf_token": admin.csrf})
@@ -197,6 +197,6 @@ def test_settings_pfsense_direct(admin, app, hub_ready, tmp_path):
     assert b"should look like" in r.data
     admin.post(f"/servers/{sid}/settings", data={**base, "pf_endpoint": "fw.site.example:51821", "pf_pubkey": wg_pub(7),
                                                 "pf_address": "10.99.0.2/24"})
-    pillar = data_json(tmp_path, "salt", "pillar", f"usm-{sid}.sls")["usm"]
+    pillar = data_json(tmp_path, "salt", "pillar", f"lse-{sid}.sls")["lse"]
     assert pillar["default_route"] == "pfsense_direct"
     assert pillar["pfsense_direct"] == {"endpoint": "fw.site.example:51821", "pubkey": wg_pub(7), "address": "10.99.0.2/24"}
