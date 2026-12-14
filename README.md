@@ -29,7 +29,12 @@ or switch dies, the little Ubuntu box there is still on the line.
 - **Clients page and device map:** after sign-in you pick or create a client, which opens its map: the hub, the
   client's servers on their tunnels (green when online), plus firewalls, switches and other devices you add by hand,
   with cables. Drag to lay it out, like Switch Config Builder's Global map. A sample client shows the idea.
+
+  ![Sample Co device map](docs/screenshots/map-sample.png)
+
 - **Clients are walled off.** Each client gets its own tunnel /24 and boxes can't talk to each other through the hub.
+
+More screenshots, step by step: [INSTALL.md](INSTALL.md).
 
 ## How it fits together
 

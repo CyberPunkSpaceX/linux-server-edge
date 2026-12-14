@@ -69,6 +69,16 @@ LSE_NODE=CP-DOCKER-SWARM-01 docker stack deploy -c deploy/lse-stack.yml --with-r
 Open http://10.40.45.200:8089, sign in as **admin / admin**, choose a new password, set up
 two-factor sign-in (required for Super Admins). Check **Hub**: the hub public key should show.
 
+![Sign-in page](docs/screenshots/login.png)
+
+*The sign-in page.*
+
+After sign-in you land on **Clients**. Click a card to open that client's map, or create a client in the dashed card.
+
+![Clients page](docs/screenshots/clients.png)
+
+*The Clients page.*
+
 ## 5. NPM proxy host
 
 NPM admin (:81) > **Hosts > Proxy Hosts > Add Proxy Host**: Domain `servers.cyberpunkx.ca`,
@@ -79,6 +89,38 @@ request a certificate, **Force SSL** on. Save.
 
 Portal > pick the client > **Servers > Add server** > pick how long the command stays valid >
 copy the command > paste it on the box. Done when it says *Welcome to the hive*.
+
+![Install command after Add server](docs/screenshots/add-server.png)
+
+*Right after Add server. The command works once and only for the time you picked, and it's never shown again (the token is blanked out here).*
+
+## 7. Find your way around the portal
+
+**Device map.** Each client's map shows the hub on top, its servers on their WireGuard tunnels, and the
+firewalls, switches and other devices you draw in, joined by cables. Drag boxes to lay it out; the layout
+is saved for everyone.
+
+![Sample Co device map](docs/screenshots/map-sample.png)
+
+*The Sample Co map (made-up demo data).*
+
+![Server states on the map](docs/screenshots/map-states.png)
+
+*Reading a server box: red border = offline, dashed grey = waiting for install, green = online.*
+
+**Server settings.** Open a server for its default route, static routes, firewall and site networks.
+Click **Save and apply**; if the box can't reach the hub afterwards it rolls back within a minute.
+
+![Routing and firewall settings](docs/screenshots/settings.png)
+
+*Routing and firewall on a server page.*
+
+**Console.** On an enrolled server click **Console**, then **SSH to the box**, or pick a serial port and
+click **Open console**. The terminal opens in the black area. Every session is logged.
+
+![Console page](docs/screenshots/console.png)
+
+*The Console page. This example box is offline, so it says it can't reach it over SSH.*
 
 ## Backups and restore
 
